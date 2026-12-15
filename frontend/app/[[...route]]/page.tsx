@@ -2,6 +2,8 @@
 export function generateStaticParams() {
   return [
     [],
+    ["models"],
+    ["report-builder"],
     ["companies"],
     ["companies", "DEMO"],
     ["companies", "HARB"],

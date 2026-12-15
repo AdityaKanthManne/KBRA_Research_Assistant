@@ -1,0 +1,35 @@
+# Live research workspace
+
+The dashboard searches SEC reporting issuers and market securities by name or ticker. SEC filings provide annual and quarterly facts with filing dates and links. Market prices use Yahoo Finance's unofficial chart endpoint and adjusted closes when available. Market search and prices depend on that service's availability and terms. ETFs generally do not have corporate SEC financial statements.
+
+## Run locally
+
+Start the FastAPI server with a real SEC contact identity.
+
+```bash
+export SEC_USER_AGENT="YourName your-real-email@your-domain.com"
+export FRONTEND_ORIGIN="http://localhost:3000,http://127.0.0.1:3000"
+.venv/bin/uvicorn backend.app.main:app --port 8000
+```
+
+In another terminal run `npm --prefix frontend run dev` and open http://localhost:3000.
+
+## GitHub Pages
+
+GitHub Pages hosts static files. Live searches and prices require the FastAPI service to be hosted separately over HTTPS. Deploy the repository using a Python service or the provided backend Dockerfile. Set SEC_USER_AGENT to an identifying name and real contact email on that service. Set FRONTEND_ORIGIN to your GitHub Pages origin, such as https://adityakanthmanne.github.io. The service must expose /api/research/search, /market-search, /company/{cik} and /prices/{symbol}.
+
+In the GitHub repository open Settings → Secrets and variables → Actions → Variables. Set RESEARCH_API_URL to the HTTPS service URL including /api/research. Run the Pages workflow again. No API credentials belong in the frontend. Until a backend is configured, the static site can import financial JSON and price CSV and run the model lab and report builder locally.
+
+## Model interpretation
+
+The model lab aligns the asset and benchmark on matching dates. Buy and hold, prior-session momentum and a trailing moving-average strategy use the same evaluation window. Sliders change the evaluation window and risk penalty. Alpha is annualized mean strategy return minus beta times mean benchmark return, with a zero risk-free rate. Beta is covariance divided by benchmark variance. The risk score is annualized compounded return minus the selected penalty times annualized volatility. Results are exploratory, gross of trading costs, and use the same period for evaluation. No future data is used for signals.
+
+The report builder supports drag-and-drop ordering, keyboard move controls, editable notes, sourced financial facts, model notes, Markdown export and print-to-PDF. Browser storage retains the current workspace on the device.
+
+## Imports
+
+Price CSV requires date and adjusted_close (or close), with at least 60 unique ISO dates. Supply a matching benchmark CSV. Unadjusted closes exclude dividends and may distort returns around splits.
+
+Financial JSON requires name, cik, annual and quarterly arrays. Each fact includes metric, value, unit, end and filed. Include source_url, concept, form and accession where available. Supported metrics include revenue, operating_income, net_income, assets, liabilities, cash, operating_cash_flow, capex, interest_expense, current_assets and current_liabilities.
+
+A Render Blueprint is included in `render.yaml`. Create a web service from the repository, set the two environment variables above, and use its HTTPS URL with `/api/research` appended as the GitHub Actions variable. Hosting availability and pricing depend on the provider. The API is public and intended for read-only research. Add rate limiting at the hosting edge before broad public use. No hosted service has been provisioned by this change.

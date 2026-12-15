@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Workbench from "@/components/workbench";
+import ResearchWorkspace from "@/components/research-workspace";
 export const metadata: Metadata = {
   title: "Credit Research Workbench",
   description:
@@ -14,7 +14,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Workbench />
+        <ResearchWorkspace />
         {children}
       </body>
     </html>

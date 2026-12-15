@@ -162,3 +162,7 @@ Python dependency versions used for verification are recorded in `requirements.l
 This is the first portfolio release, covering the core research loop. Synthetic validation demonstrates implementation behavior. Real-data validation, walk-forward stability, licensed loan ingestion, persistent normalized provider observations, and production authentication/job controls remain outstanding. Alpha factor research/backtesting, structured-finance waterfalls, gradient boosting and optional AI commentary are future releases. They are not presented as working features.
 
 KBRA context is attributed to its [official overview](https://www.kbra.com/company/overview), [published values](https://www.kbra.com/company/corporate-social-responsibility), and [2027 internship posting](https://job-boards.greenhouse.io/krollbondratingagency/jobs/8974231002), reviewed December 15, 2026. The application uses an original identity and a plain linked KBRA name.
+
+## Live investment research workspace
+
+The homepage now opens the security dashboard, with a model lab and drag-and-drop report builder. Live company search, SEC annual/quarterly filings and market prices require the FastAPI research service. GitHub Pages needs a separately hosted HTTPS backend configured through the `RESEARCH_API_URL` Actions variable. CSV prices and financial JSON can also be imported directly. See the [setup and publishing guide](docs/live-research.md).

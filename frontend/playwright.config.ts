@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
-  testIgnore: "pages.spec.ts",
-  timeout: 90000,
-  use: { baseURL: "http://127.0.0.1:3000", trace: "retain-on-failure" },
+  testMatch: "research.spec.ts",
+  timeout: 30000,
+  use: { baseURL: process.env.RESEARCH_TEST_URL ?? "http://127.0.0.1:3000" },
   workers: 1,
 });

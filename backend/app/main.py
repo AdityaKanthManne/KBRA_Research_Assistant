@@ -34,10 +34,13 @@ async def lifespan(app):
     yield
 
 
+from backend.app.research import router as research_router
+
 app = FastAPI(title="Credit Research Workbench", version="0.1.0", lifespan=lifespan)
+app.include_router(research_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")],
+    allow_origins=os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").split(","),
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )

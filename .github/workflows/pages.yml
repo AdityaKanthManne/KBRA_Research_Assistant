@@ -16,6 +16,7 @@ jobs:
       pages: read
     env:
       NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+      NEXT_PUBLIC_RESEARCH_API_URL: ${{ vars.RESEARCH_API_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
