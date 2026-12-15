@@ -18,3 +18,7 @@ Acceptance: runs without keys; every visible action works; model outputs come fr
 - Verification: 24 Python/API tests, 3 Chromium workflows, frontend production build/type check, source lint and PDF/screenshot visual review. See model-validation.md for exact scope.
 - Adjustments: fictional demo issuers avoid presenting generated figures as real company data; plain KBRA name avoids unverified trademark asset redistribution; portable ReportLab PDF rendering replaces a headless HTML-to-PDF dependency; raw immutable snapshots replace a duplicated normalized warehouse for this release.
 - Remaining limitations and deferred releases are explicitly recorded in limitations.md. No deployment or external service mutation was performed.
+
+## Follow-up — shareable GitHub Pages application
+
+Requested adaptation: publish a working webpage without a hosted Python service. Added a static Next.js export, repository-prefix deep links, owned synthetic input bundle, browser-worker numerical models, IndexedDB immutable research library, client PDF/HTML/JSON downloads and a build/test/deploy Pages workflow. The local/server edition remains available. Live credentialed providers are explicitly unavailable in the static edition. Publication instructions are in github-pages.md.

@@ -2451,3 +2451,38 @@ pre {
 .banner-number {
   bottom: 16px;
 }
+
+.pages-notice {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 15px;
+  margin-bottom: 24px;
+  color: var(--muted);
+  font-size: 11px;
+  background: var(--card);
+}
+.pages-notice > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  white-space: nowrap;
+}
+.pages-notice strong {
+  font-weight: 550;
+}
+@media (max-width: 900px) {
+  .pages-notice {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 10px;
+  }
+}
+/* Anchor visually hidden table headings inside the scroll container. */
+.table-scroll {
+  position: relative;
+}

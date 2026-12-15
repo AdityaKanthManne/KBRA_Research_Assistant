@@ -92,6 +92,7 @@ export default function Chart({
             <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
             {lines.map((l, i) => (
               <Bar
+                isAnimationActive={false}
                 key={l}
                 dataKey={l}
                 fill={palette[i % palette.length]}
@@ -106,6 +107,7 @@ export default function Chart({
             <Legend iconType="plainline" wrapperStyle={{ fontSize: 11 }} />
             {lines.map((l, i) => (
               <Line
+                isAnimationActive={false}
                 key={l}
                 type="monotone"
                 dataKey={l}
@@ -127,6 +129,7 @@ export default function Chart({
             {axes}
             {lines.map((l, i) => (
               <Area
+                isAnimationActive={false}
                 key={l}
                 type="monotone"
                 dataKey={l}

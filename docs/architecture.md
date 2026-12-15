@@ -21,3 +21,7 @@ Version 1 contains schema_migrations, snapshots, runs, and reports. Raw inputs l
 ## Deployment
 
 Docker Compose binds both ports only to localhost and persists SQLite in a named volume. No service was deployed. Frontend and backend containers run as non-root users. Before public hosting, add authentication, shared request/job budgets, a bounded worker queue, durable provider caches, TLS, backups, access controls, and operational observability. Do not expose the local demo directly to the internet.
+
+## GitHub Pages edition
+
+`npm run build:pages` builds a separate static export with explicit route HTML and a repository base path. The API transport switches at compile time to `browser-api.ts`: immutable runs/snapshots/reports are stored in IndexedDB, while `model-worker.ts` executes browser-native ridge, logistic Newton fitting, GBM and expected-loss calculations off the UI thread. jsPDF creates portable reports on the visitor's device. No live server, service worker, CDN runtime or secret is required. Browser model results are checked against independent Python reference metrics bundled with the synthetic fixture; the reference outputs are not used by the model implementation. See github-pages.md for publication and storage semantics.

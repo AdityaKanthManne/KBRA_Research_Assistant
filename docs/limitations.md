@@ -14,3 +14,7 @@
 - PDF and HTML share stored numerical content but have distinct renderers and layout; PDF uses ReportLab for portable key-free generation.
 - Alpha Lab, factor construction, backtests, structured-finance waterfalls, gradient boosting, and optional LLM commentary are deferred. There are no inert navigation entries for these modules.
 - No KBRA rating, endorsement, employment relationship or proprietary methodology is implied.
+
+## Static sharing edition
+
+The Pages edition computes models locally using a separate tested TypeScript numerical engine. Its loan labels are a fixed public synthetic snapshot; no visitor can upload restricted loan data or invoke live provider endpoints. IndexedDB libraries belong to a visitor's browser, not a shared multi-user service; clearing site data deletes local runs. Share exported files rather than expecting a run link to reproduce another visitor's private local library. Browser simulation PRNG and PDF renderer differ from Python. The static deploy workflow is supplied and locally tested; GitHub repository Pages settings and remote deployment must be enabled/performed by the owner.

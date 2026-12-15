@@ -34,6 +34,7 @@ import {
   Database,
 } from "lucide-react";
 import Chart from "./chart";
+import { STATIC_DEMO, BASE_PATH } from "@/lib/deployment";
 import {
   api,
   Company,
@@ -217,7 +218,11 @@ function RunTable({ runs, onOpen }: { runs: Run[]; onOpen: (r: Run) => void }) {
 }
 
 export default function Workbench() {
-  const path = usePathname();
+  const pathname = usePathname();
+  const path =
+    BASE_PATH && pathname.startsWith(BASE_PATH)
+      ? pathname.slice(BASE_PATH.length) || "/"
+      : pathname;
   const router = useRouter();
   const active = path.split("/")[1] || "overview";
   const [company, setCompany] = useState<Company | null>(null);
@@ -387,6 +392,18 @@ export default function Workbench() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+  const resourceClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    path: string,
+  ) => {
+    if (STATIC_DEMO) {
+      event.preventDefault();
+      void act(async () => {
+        const { downloadResource } = await import("@/lib/browser-api");
+        await downloadResource(path);
+      });
     }
   };
   const latest = (metric: string) =>
@@ -671,6 +688,18 @@ export default function Workbench() {
               </span>
             )}
           </div>
+          {STATIC_DEMO && (
+            <div className="pages-notice">
+              <span>
+                <Database size={14} />
+                <strong>Shareable browser demo</strong>
+              </span>
+              <span>
+                Calculations run on your device. Saved runs stay in this
+                browser; export reports to share. No API keys required.
+              </span>
+            </div>
+          )}
           {error && (
             <div className="error" role="alert">
               <Info size={18} />
@@ -1031,7 +1060,10 @@ export default function Workbench() {
                       }
                     >
                       <option value="demo">Synthetic demo</option>
-                      <option value="live">Live SEC EDGAR</option>
+                      <option value="live" disabled={STATIC_DEMO}>
+                        Live SEC EDGAR
+                        {STATIC_DEMO ? " · local server only" : ""}
+                      </option>
                     </select>
                   </Field>
                   <Field label="Available as of">
@@ -1469,7 +1501,8 @@ export default function Workbench() {
                     {busy ? "Running & saving…" : "Run analysis"}
                   </button>
                   <small className="muted">
-                    Every execution creates a new saved research run.
+                    Every execution creates a new saved research run
+                    {STATIC_DEMO ? " in this browser" : ""}.
                   </small>
                 </section>
                 <div className="lab-results">
@@ -2002,7 +2035,14 @@ export default function Workbench() {
                           <div className="report-links">
                             <a
                               className="secondary-button"
-                              href={`/api/reports/${r.id}/pdf`}
+                              href={
+                                STATIC_DEMO
+                                  ? "#download"
+                                  : `/api/reports/${r.id}/pdf`
+                              }
+                              onClick={(event) =>
+                                resourceClick(event, `/api/reports/${r.id}/pdf`)
+                              }
                               target="_blank"
                               rel="noreferrer"
                             >
@@ -2011,7 +2051,17 @@ export default function Workbench() {
                             </a>
                             <a
                               className="text-link"
-                              href={`/api/reports/${r.id}/html`}
+                              href={
+                                STATIC_DEMO
+                                  ? "#download"
+                                  : `/api/reports/${r.id}/html`
+                              }
+                              onClick={(event) =>
+                                resourceClick(
+                                  event,
+                                  `/api/reports/${r.id}/html`,
+                                )
+                              }
                               target="_blank"
                               rel="noreferrer"
                             >
@@ -2223,7 +2273,9 @@ export default function Workbench() {
                 items={[
                   "Demonstration observations are synthetic. No real-world predictive performance is established.",
                   "Single temporal holdout; stability, competing risks, stress calibration, and external validation remain future work.",
-                  "Local-first single-user application. Public deployment requires authentication, shared job limits, TLS, and operational controls.",
+                  STATIC_DEMO
+                    ? "GitHub Pages edition: public synthetic data and browser-local storage. Live API access remains in the local/server edition."
+                    : "Local-first single-user application. Public deployment requires authentication, shared job limits, TLS, and operational controls.",
                   "Future releases: licensed loan ingestion, factor backtests, structured cash-flow waterfalls, and optional evidence-grounded AI commentary.",
                 ]}
               />
@@ -2469,7 +2521,14 @@ export default function Workbench() {
               </button>
               <a
                 className="secondary-button"
-                href={`/api/runs/${selectedRun.id}/snapshot`}
+                href={
+                  STATIC_DEMO
+                    ? "#download"
+                    : `/api/runs/${selectedRun.id}/snapshot`
+                }
+                onClick={(event) =>
+                  resourceClick(event, `/api/runs/${selectedRun.id}/snapshot`)
+                }
                 target="_blank"
                 rel="noreferrer"
               >
@@ -2478,7 +2537,10 @@ export default function Workbench() {
               </a>
               <a
                 className="secondary-button"
-                href={`/api/runs/${selectedRun.id}`}
+                href={STATIC_DEMO ? "#download" : `/api/runs/${selectedRun.id}`}
+                onClick={(event) =>
+                  resourceClick(event, `/api/runs/${selectedRun.id}`)
+                }
                 target="_blank"
                 rel="noreferrer"
               >

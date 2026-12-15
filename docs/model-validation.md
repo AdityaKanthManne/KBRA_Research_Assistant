@@ -31,3 +31,13 @@ The checked-in stress report is generated from an actual saved run, not hand-ent
 These checks establish calculation and application behavior, not real-world predictive validity. The demonstration credit model is trained on deliberately learnable synthetic histories. Forecast underperformance remains visible: the default ridge model can have higher holdout MAE than the naive forecast. No successful predictive superiority is claimed.
 
 Not verified: authenticated live Alpha Vantage/FRED calls, live SEC with the owner's contact identity, Docker execution, public deployment, external validation, full accessibility conformance, cross-browser Safari/Firefox support, walk-forward stability or real-data calibration. CI configuration is included; no remote CI execution is claimed.
+
+## GitHub Pages adaptation
+
+A separate static-only build was tested under `/KBRA_Research_Assistant/` using a plain Node file server with no API routing or fallback. **4 Pages workflows passed**: all ten explicit route/deep-link refreshes without API/external runtime requests; browser ridge/naive and logistic fitting against independently generated Python references (including changed regularization); browser-local run persistence/comparison/configuration duplication with real snapshot/PDF/HTML downloads; deterministic GBM, analytical zero-volatility limit and tablet/mobile layout with saved runs.
+
+Browser ridge errors/directional metrics match Python to seven decimal places in the default fixture; credit AUC/Brier/probability/event rates match within the tested three-decimal solver tolerance. Changing C changes fitted coefficients, so the published reference metrics are not substituted as model outputs. The default server edition's **3 browser workflows**, **24 Python/API tests**, production build and TypeScript checks also pass after the adaptation. Ruff source checks pass.
+
+Desktop/mobile static-edition screenshots are in `docs/screenshots/pages-*.png`. The capture reported zero browser runtime errors, zero API requests and no document overflow on mobile. Review found and corrected an absolutely positioned hidden table heading that could escape its scrolling container when populated runs appeared on a narrow viewport. Browser-generated PDFs were rendered with Poppler and reviewed independently of the ReportLab example.
+
+No GitHub Actions run or public deployment is claimed. The owner must enable Pages with GitHub Actions and push/run the included deployment workflow. Live-provider access remains unavailable in the static edition by design.

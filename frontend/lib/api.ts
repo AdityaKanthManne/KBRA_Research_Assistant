@@ -1,3 +1,4 @@
+import { STATIC_DEMO, assetPath } from "./deployment";
 export type Run = {
   id: string;
   model: string;
@@ -79,10 +80,12 @@ export type Report = {
   html_url?: string;
 };
 export async function api<T>(path: string, body?: unknown): Promise<T> {
+  if (STATIC_DEMO)
+    return (await import("./browser-api")).browserApi<T>(path, body);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 90000);
   try {
-    const res = await fetch("/api" + path, {
+    const res = await fetch(assetPath("/api" + path), {
       signal: controller.signal,
       ...(body !== undefined
         ? {

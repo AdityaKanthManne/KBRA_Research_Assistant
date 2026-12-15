@@ -6,7 +6,7 @@
 
 An independent portfolio research application by **Aditya Kanth Manne**. Explore financial evidence, evaluate forecasts and loan delinquency models, stress default-loss assumptions, and export reproducible research notes.
 
-![Credit Research Workbench overview](docs/screenshots/overview.png)
+![Credit Research Workbench shareable webpage](docs/screenshots/pages-overview.png)
 
 > Independent portfolio research prototype. No affiliation with or endorsement by KBRA is implied. Demonstration companies, financials, prices, and loans are synthetic. This application does not issue credit ratings or establish real-world investment or credit performance.
 
@@ -20,6 +20,26 @@ An independent portfolio research application by **Aditya Kanth Manne**. Explore
 - **Reports:** actual stored-result PDF and HTML reports. Includes metrics, assumptions, chart (PDF), limitations and reproducibility appendix.
 - **Pitch:** attributed KBRA mission/values context, independent project vision, author, internship link and five-minute walkthrough.
 - Responsive light/dark interface, loading/error states and keyboard-accessible modal controls.
+
+## Publish the working webpage on GitHub Pages
+
+A browser-only edition runs the research workflow **without Python, API keys or a hosted backend**. Forecasts, credit fitting, Monte Carlo, stress testing and downloadable reports execute on the visitor's device. Saved runs persist in that browser using IndexedDB.
+
+1. Push the commits to `main`.
+2. In the GitHub repository, open **Settings → Pages → Source → GitHub Actions**.
+3. Run **Actions → Deploy shareable GitHub Pages demo → Run workflow**. Subsequent pushes deploy automatically after static-site checks pass.
+
+Expected published address: **https://adityakanthmanne.github.io/KBRA_Research_Assistant/** (available after your deployment succeeds).
+
+Preview the exact static edition locally:
+
+```bash
+npm ci --prefix frontend
+npm --prefix frontend run build:pages
+npm --prefix frontend run preview:pages
+```
+
+Open [the Pages preview](http://127.0.0.1:4173/KBRA_Research_Assistant/). Live credentialed providers remain in the local/server edition. Browser-local runs are shared through exports, rather than shared storage. See the [publication guide and implementation details](docs/github-pages.md).
 
 ## Run locally
 
