@@ -1,1 +1,144 @@
 # KBRA_Research_Assistant
+
+# Credit Research Workbench
+
+**Quantitative research with transparent assumptions.**
+
+An independent portfolio research application by **Aditya Kanth Manne**. Explore financial evidence, evaluate forecasts and loan delinquency models, stress default-loss assumptions, and export reproducible research notes.
+
+![Credit Research Workbench overview](docs/screenshots/overview.png)
+
+> Independent portfolio research prototype. No affiliation with or endorsement by KBRA is implied. Demonstration companies, financials, prices, and loans are synthetic. This application does not issue credit ratings or establish real-world investment or credit performance.
+
+## What works
+
+- **Overview:** calculated company snapshot, illustrative loss comparison, saved experiments and guided demo.
+- **Companies:** three fictional issuers; annual financial statements; formula-based credit indicators; click-to-inspect source provenance; price-range controls. Explicit live SEC search and point-in-time financial facts.
+- **Forecast Lab:** naive and ridge return forecasts, identical purged chronological holdout, MAE/RMSE and baseline comparison, residuals and coefficients. Seeded GBM simulations with configurable drift, volatility, horizon and paths.
+- **Credit Lab:** 12-month 90+ day delinquency logistic model on synthetic monthly loan histories; censoring rules, temporal and loan-disjoint evaluation; AUC, Brier score, precision, recall, cohort rates and calibration. Separate assumed-PD loss calculator, stress scenarios and clickable sensitivity heatmap.
+- **Research Runs:** append-only saved configurations, exact input snapshots, SHA-256 provenance, source fingerprints, side-by-side comparison, configuration duplication and JSON export.
+- **Reports:** actual stored-result PDF and HTML reports. Includes metrics, assumptions, chart (PDF), limitations and reproducibility appendix.
+- **Pitch:** attributed KBRA mission/values context, independent project vision, author, internship link and five-minute walkthrough.
+- Responsive light/dark interface, loading/error states and keyboard-accessible modal controls.
+
+## Run locally
+
+Requirements: Python **3.11+** (tested on 3.14), Node **20.9+** (tested on 20/22), and npm. Python 3.12 and Node 22 are used in CI/Docker. Start from the repository root.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[test]'
+cp .env.example .env
+```
+
+No API keys are needed. Terminal one:
+
+```bash
+source .venv/bin/activate
+set -a
+source .env
+set +a
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Terminal two:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the application](http://localhost:3000) and [interactive API docs](http://127.0.0.1:8000/docs). In a fresh database, model results start empty. Run a model to create an immutable experiment. SQLite initializes automatically in `runtime/workbench.sqlite3` and survives server restarts.
+
+Production build (local only):
+
+```bash
+cd frontend
+npm run build
+npm start
+```
+
+Alternatively:
+
+```bash
+docker compose up --build
+```
+
+Docker binds ports to localhost and stores research runs in a named volume. Docker configuration is supplied; container execution was not verified in the development environment. Set `BACKEND_URL` at frontend **build** time if changing its destination, because Next.js writes the proxy rewrite into the build manifest.
+
+## Five-minute demonstration
+
+1. Open Overview and choose **Guided demo**.
+2. Companies: click revenue `820` in the financial statements to inspect its synthetic provenance. Other companies are available through search.
+3. Forecast Lab: run ridge and inspect MAE versus the naive baseline. Change parameters to see the outdated-result warning. Try Monte Carlo simulation.
+4. Credit Lab: train the model and examine holdout calibration, cohort event rates and censored records. Explain why delinquency is separate from default.
+5. Move PD or LGD sliders. Inspect the sensitivity cell at PD 4% and LGD 40%. The default $1m exposure gives $16,000 expected loss. Save the scenario run.
+6. Generate a report from the saved run. Open the PDF or HTML. Compare two runs or duplicate one configuration.
+7. Read Pitch for the independent project context and future work.
+
+![Credit Lab and stress studio](docs/screenshots/credit-lab.png)
+
+A checked-in [example PDF](reports/examples/stress-research-note.pdf), [HTML report](reports/examples/stress-research-note.html) and [saved result JSON](reports/examples/stress-run.json) are available without running the application. These examples preserve their original run IDs and code fingerprints.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Next.js / TypeScript / Recharts] -->|same-origin proxy| API[FastAPI / Pydantic]
+  API --> Providers[SEC / Alpha Vantage / FRED / CSV / demo]
+  API --> Quant[Python / NumPy / pandas / scikit-learn]
+  Quant --> Runs[SQLite runs + exact input snapshots]
+  Runs --> Reports[PDF + HTML research notes]
+```
+
+The numerical engine is callable without FastAPI:
+
+```bash
+python -m quant_engine forecast
+python -m quant_engine simulation
+python -m quant_engine credit
+```
+
+Core API endpoints: `/api/companies/search`, `/api/companies/{cik}`, `/api/companies/{cik}/facts`, `/api/markets/{symbol}/prices`, `/api/economics/{series_id}`, `/api/forecast/run`, `/api/simulation/run`, `/api/credit/train`, `/api/credit/stress`, `/api/runs`, `/api/runs/{id}/snapshot`, `/api/reports`, `/api/health`. OpenAPI documents typed request bounds. Numerical endpoints use synthetic inputs in this release.
+
+## Optional live data
+
+- **SEC:** set `SEC_USER_AGENT` to an identifying application name and real contact email. On Companies, choose Live SEC EDGAR and search an issuer. Select an analysis date and refresh. Facts are filtered by filing availability before restatement selection. Unsupported concepts remain unavailable. Aggregate live debt is deliberately not guessed.
+- **Alpha Vantage:** set `ALPHA_VANTAGE_API_KEY`; request `/api/markets/AAPL/prices?mode=live&start=2025-01-01&end=2025-12-31`. This adapter returns compact, unadjusted daily OHLCV, not total returns. Premium adjusted prices are not implemented.
+- **FRED:** set `FRED_API_KEY`; request `/api/economics/UNRATE`. Current-vintage observations are not suitable for point-in-time historical backtests.
+- **CSV:** `LocalCSVProvider(directory)` reads symbol-named CSVs with `date,close` and optional adjustment metadata. Keep restricted input under gitignored `data/private/`.
+
+The application never falls back silently to synthetic data inside a live response. Live requests require connectivity and provider access; credentialed calls were not tested. No restricted datasets or market history are redistributed.
+
+## Validation
+
+```bash
+source .venv/bin/activate
+pytest -q
+cd frontend
+npm run typecheck
+npm run build
+npx playwright install chromium
+# With both local servers running:
+npm test
+```
+
+Python dependency versions used for verification are recorded in `requirements.lock` (an environment freeze, not a universal cross-platform solver lock); npm versions are locked by `frontend/package-lock.json`. GitHub Actions runs analytical/API checks, production compilation and Chromium workflows. See [validation evidence](docs/model-validation.md).
+
+## Research documentation
+
+- [Build plan and release scope](docs/build-plan.md)
+- [Model formulas, targets and evaluation](docs/methodology.md)
+- [Data provenance and official references](docs/data-sources.md)
+- [Architecture and storage](docs/architecture.md)
+- [Portfolio pitch and demo script](docs/pitch.md)
+- [AI-assisted development and review](docs/ai-assisted-development.md)
+- [Known limitations and remaining work](docs/limitations.md)
+
+## Scope and remaining work
+
+This is the first portfolio release, covering the core research loop. Synthetic validation demonstrates implementation behavior. Real-data validation, walk-forward stability, licensed loan ingestion, persistent normalized provider observations, and production authentication/job controls remain outstanding. Alpha factor research/backtesting, structured-finance waterfalls, gradient boosting and optional AI commentary are future releases. They are not presented as working features.
+
+KBRA context is attributed to its [official overview](https://www.kbra.com/company/overview), [published values](https://www.kbra.com/company/corporate-social-responsibility), and [2027 internship posting](https://job-boards.greenhouse.io/krollbondratingagency/jobs/8974231002), reviewed December 15, 2026. The application uses an original identity and a plain linked KBRA name.

@@ -1,0 +1,67 @@
+{
+  "id": "RUN-519BA2F4CBEA",
+  "model": "expected_loss",
+  "config": {
+    "scenarios": [
+      {
+        "name": "Base",
+        "pd": 0.04,
+        "lgd": 0.4,
+        "ead": 1000000
+      },
+      {
+        "name": "Adverse",
+        "pd": 0.07,
+        "lgd": 0.5,
+        "ead": 1000000
+      },
+      {
+        "name": "Severe",
+        "pd": 0.12,
+        "lgd": 0.6,
+        "ead": 1000000
+      }
+    ]
+  },
+  "created_at": "2026-12-15T16:32:49.982840+00:00",
+  "status": "completed",
+  "dataset_id": "synthetic-v1",
+  "snapshot_hash": "47fb1fa7b9a75afd1a3c4421d19db96cb7db6a8144bdbb5e15b092ce6301f08c",
+  "code_version": "e436574b8afac3103bda7dc4aa32f30c4af535b0",
+  "working_tree_dirty": true,
+  "source_hash": "dfaf302f80bc0be41185339a298e6685e99306c221233c1a483ec59a053227ff",
+  "duration_seconds": 0,
+  "scenarios": [
+    {
+      "name": "Base",
+      "pd": 0.04,
+      "lgd": 0.4,
+      "ead": 1000000,
+      "expected_loss": 16000.0
+    },
+    {
+      "name": "Adverse",
+      "pd": 0.07,
+      "lgd": 0.5,
+      "ead": 1000000,
+      "expected_loss": 35000.0
+    },
+    {
+      "name": "Severe",
+      "pd": 0.12,
+      "lgd": 0.6,
+      "ead": 1000000,
+      "expected_loss": 72000.0
+    }
+  ],
+  "metrics": {
+    "Base expected loss USD": 16000.0,
+    "Adverse expected loss USD": 35000.0,
+    "Severe expected loss USD": 72000.0
+  },
+  "target": "12-month expected loss under separately assumed default probability and loss severity",
+  "limitations": [
+    "Illustrative assumptions, not an inferred default forecast.",
+    "Delinquency event model is not used as PD. No discounting or recovery timing."
+  ]
+}

@@ -1,0 +1,20 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["research-data:/app/runtime"]
+    environment:
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-}
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY:-}
+      FRED_API_KEY: ${FRED_API_KEY:-}
+  frontend:
+    build:
+      context: frontend
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on: [backend]
+volumes:
+  research-data:
