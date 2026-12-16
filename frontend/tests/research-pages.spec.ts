@@ -6,6 +6,11 @@ test("static research workspace routes and local report persistence", async ({
   for (const route of ["", "models/", "report-builder/"]) {
     expect((await page.goto(prefix + "/" + route))?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const logo = page.getByRole("img", { name: "KBRA" });
+    await expect(logo).toBeVisible();
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByLabel("About this project")).toContainText("Aditya Kanth Manne");
+    await expect(page.getByLabel("About this project")).toContainText("KBRA 2027 Summer Intern");
   }
   await page.getByRole("button", { name: "Add note" }).click();
   await page.getByLabel("Note content").last().fill("Research evidence");

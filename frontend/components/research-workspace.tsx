@@ -13,7 +13,6 @@ import {
   Plus,
   Trash2,
   Download,
-  Layers3,
   ArrowRight,
 } from "lucide-react";
 import { BASE_PATH } from "@/lib/deployment";
@@ -253,7 +252,7 @@ export default function ResearchWorkspace() {
   const exportReport = () =>
     download(
       (title || "research").replace(/[^a-z0-9]+/gi, "-") + ".md",
-      `# ${title}\n\nSecurity: ${symbol || "Unspecified"}\n\n` +
+      `# ${title}\n\nSecurity: ${symbol || "Unspecified"}\n\nProject by Aditya Kanth Manne · Independent KBRA application project\n\n` +
         notes.map((n) => `## ${n.title}\n\n${n.body}`).join("\n\n"),
       "text/markdown",
     );
@@ -261,7 +260,8 @@ export default function ResearchWorkspace() {
     <div className="research-app">
       <header className="research-header">
         <Link href="/" className="research-brand">
-          <Layers3 /> Research Terminal
+          <img className="kbra-logo" src={`${BASE_PATH}/kbra.webp`} alt="KBRA" width={239} height={48} />
+          <span className="research-brand-name">Credit Research Workbench<small>Aditya Kanth Manne · Application project</small></span>
         </Link>
         <nav>
           {[
@@ -309,6 +309,15 @@ export default function ResearchWorkspace() {
               ? "Compare strategies on aligned price history. Adjust the evaluation window and risk penalty."
               : "Arrange your notes, financial evidence and model findings into a shareable report."}
         </p>
+        <aside className="project-credit" aria-label="About this project">
+          <div className="project-credit-line" aria-hidden="true" />
+          <div>
+            <div className="project-credit-heading">About this project</div>
+            <p>Created by <strong>Aditya Kanth Manne</strong> as an independent portfolio project in support of my application for the <strong>KBRA 2027 Summer Intern – Quantitative Modeling</strong> position in New York.</p>
+            <p>An independent quantitative research platform for corporate financial analysis, credit risk modeling, financial forecasting, and reproducible research. Explore stock and ETF data, compare quantitative strategies, and assemble investment reports.</p>
+            <p className="project-tagline">Quantitative research with transparent assumptions.</p>
+          </div>
+        </aside>
         {error && (
           <div className="error" role="alert">
             {error}
@@ -713,8 +722,7 @@ export default function ResearchWorkspace() {
           </section>
         )}
         <footer>
-          Independent research workspace · Data and notes are stored in this
-          browser. Verify sources before making investment decisions.
+          Independent application project by Aditya Kanth Manne. Not affiliated with or endorsed by KBRA. Data and notes are stored in this browser. Verify sources before making investment decisions.
         </footer>
       </main>
     </div>

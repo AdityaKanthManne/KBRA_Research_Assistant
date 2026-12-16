@@ -14,7 +14,7 @@ import {
   Legend,
 } from "recharts";
 type Point = Record<string, string | number>;
-const palette = ["#2a7367", "#749ba4", "#bb8762", "#8f8aaf", "#8caa7c"];
+const palette = ["#a57512", "#475569", "#c06332", "#6476a6", "#688275"];
 export default function Chart({
   data,
   lines,
