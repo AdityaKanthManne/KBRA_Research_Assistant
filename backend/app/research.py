@@ -1,14 +1,116 @@
 """Live research endpoints. SEC contact identity is configured on the server."""
 
 import re
+import os
+from functools import lru_cache
+from typing import Literal
+from time import time
 from datetime import date
 
 import httpx
 from fastapi import APIRouter, Query
 
-from data.adapters.providers import ProviderError, SECProvider, normalize_sec
+from data.adapters.providers import FREDProvider, ProviderError, SECProvider, normalize_sec
 
 router = APIRouter(prefix="/api/research")
+
+TREASURY_URL = (
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+    "v1/accounting/od/treasury_securities_auctions_v2"
+)
+
+
+@lru_cache(maxsize=256)
+def fixed_income_search(query: str, kind: str, cache_bucket: int):
+    """Cache public searches briefly to reduce upstream rate-limit pressure."""
+    results = []
+    if kind in ("all", "treasury"):
+        params = {"sort": "-record_date", "page[size]": "500",
+                  "filter": f"record_date:lte:{date.today().isoformat()}"}
+        if re.fullmatch(r"[A-Z0-9]{9}", query.upper()):
+            params["filter"] += f",cusip:eq:{query.upper()}"
+        try:
+            response = httpx.get(TREASURY_URL, params=params, timeout=15)
+            response.raise_for_status()
+            seen = set()
+            for row in response.json().get("data", []):
+                cusip = row.get("cusip")
+                label = " ".join(str(row.get(k) or "") for k in
+                                 ("security_type", "security_term", "security_desc", "cusip"))
+                if not cusip or cusip in seen:
+                    continue
+                if not all(word in ("treasury " + label).lower() for word in query.lower().split()):
+                    continue
+                seen.add(cusip)
+                results.append({
+                    "ticker": cusip, "name": "US Treasury " + label.strip(),
+                    "cik": "", "type": "Treasury", "source": "US Treasury Fiscal Data",
+                    "id": cusip, "source_url": "https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/",
+                    "details": {k: row.get(k) for k in ("issue_date", "maturity_date", "interest_rate", "high_yield", "record_date")},
+                })
+                if len(results) >= 20:
+                    break
+        except (httpx.HTTPError, ValueError, TypeError):
+            if kind == "treasury":
+                raise ProviderError("US Treasury data is temporarily unavailable.") from None
+    if kind in ("all", "corporate", "municipal", "government"):
+        body = {"query": query}
+        sector = {"corporate": "Corp", "municipal": "Muni", "government": "Govt"}.get(kind)
+        if sector:
+            body["marketSecDes"] = sector
+        identifier = (
+            "ID_ISIN" if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", query.upper())
+            else "ID_CUSIP" if re.fullmatch(r"[A-Z0-9]{9}", query.upper())
+            else None
+        )
+        headers = {"Content-Type": "application/json"}
+        if os.getenv("OPENFIGI_API_KEY"):
+            headers["X-OPENFIGI-APIKEY"] = os.environ["OPENFIGI_API_KEY"]
+        try:
+            if identifier:
+                job = {"idType": identifier, "idValue": query.upper()}
+                if sector:
+                    job["marketSecDes"] = sector
+                response = httpx.post("https://api.openfigi.com/v3/mapping", json=[job], headers=headers, timeout=15)
+                response.raise_for_status()
+                payload = response.json()
+                rows = payload[0].get("data", []) if payload else []
+            else:
+                response = httpx.post("https://api.openfigi.com/v3/search", json=body, headers=headers, timeout=15)
+                response.raise_for_status()
+                rows = response.json().get("data", [])
+            for row in rows:
+                if row.get("marketSector") not in ("Corp", "Muni", "Govt"):
+                    continue
+                results.append({
+                    "ticker": row.get("ticker") or row["figi"],
+                    "name": row.get("name") or row.get("securityDescription") or row["figi"],
+                    "cik": "", "type": {"Corp": "Corporate bond", "Muni": "Municipal bond", "Govt": "Government bond"}[row["marketSector"]],
+                    "id": row["figi"], "source": "OpenFIGI",
+                    "source_url": "https://www.openfigi.com/",
+                    "details": {k: row.get(k) for k in ("securityType", "exchCode", "compositeFIGI")},
+                })
+                if len(results) >= (40 if kind == "all" else 20):
+                    break
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            if kind != "all":
+                raise ProviderError("OpenFIGI search is unavailable or rate limited. Retry later.") from None
+    return results
+
+
+@router.get("/fixed-income")
+def fixed_income(
+    q: str = Query(min_length=2, max_length=80),
+    kind: Literal["all", "treasury", "corporate", "municipal", "government"] = "all",
+):
+    return fixed_income_search(q.strip(), kind, int(time() // 300))
+
+
+@router.get("/macro/{series}")
+def macro(series: str):
+    if series not in {"FEDFUNDS", "CPIAUCSL", "UNRATE", "DGS10", "T10Y2Y"}:
+        raise ProviderError("Unsupported economic series.")
+    return FREDProvider().observations(series)
 
 
 @router.get("/search")

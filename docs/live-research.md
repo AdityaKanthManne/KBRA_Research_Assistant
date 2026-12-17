@@ -1,5 +1,18 @@
 # Live research workspace
 
+## Multi-asset search
+
+Select All assets, Stocks, ETFs, Corporate bonds, Municipal bonds, Government bonds or US Treasuries on the dashboard. Search by name, ticker or CUSIP where supported.
+
+- SEC EDGAR supplies US reporting issuer financial statements. Set `SEC_USER_AGENT` to an identifying name and contact email.
+- Yahoo Finance supplies unofficial market search and adjusted price history for supported symbols. Availability and terms vary.
+- US Treasury Fiscal Data supplies auction reference records for bills, notes and bonds. Broad searches cover the latest 500 auction records. Exact nine-character CUSIPs are queried directly.
+- OpenFIGI supplies corporate, municipal and government bond identifiers. An optional `OPENFIGI_API_KEY` on the server increases search limits. Anonymous search is limited to five requests per minute per IP. Results are cached for up to five minutes per process.
+
+Bond results provide reference information. Auction yields are not secondary-market quotes. Corporate and municipal trade pricing requires a separately entitled data provider such as FINRA TRACE. Search coverage varies by source.
+
+Source documentation: [Treasury auctions](https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/treasury-securities-auctions-data-updated), [OpenFIGI API](https://www.openfigi.com/api/documentation), [FINRA data](https://developer.finra.org/docs).
+
 The dashboard searches SEC reporting issuers and market securities by name or ticker. SEC filings provide annual and quarterly facts with filing dates and links. Market prices use Yahoo Finance's unofficial chart endpoint and adjusted closes when available. Market search and prices depend on that service's availability and terms. ETFs generally do not have corporate SEC financial statements.
 
 ## Run locally

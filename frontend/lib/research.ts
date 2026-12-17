@@ -1,7 +1,16 @@
 import { BASE_PATH } from "./deployment";
 import type { Fact } from "./api";
 export type Price = { date: string; close: number };
-export type Security = { name: string; cik: string; ticker: string };
+export type Security = {
+  name: string;
+  cik: string;
+  ticker: string;
+  type?: string;
+  source?: string;
+  id?: string;
+  source_url?: string;
+  details?: Record<string, string | null>;
+};
 export type Filing = {
   name: string;
   cik: string;
@@ -15,8 +24,12 @@ export const researchBase =
   BASE_PATH + "/api/research";
 export async function researchFetch<T>(path: string): Promise<T> {
   const response = await fetch(researchBase + path, {
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(45000),
   });
+  if (!response.ok && response.headers.get("content-type")?.includes("json")) {
+    const error = await response.json().catch(() => null);
+    if (typeof error?.detail === "string") throw new Error(error.detail);
+  }
   if (!response.ok || !response.headers.get("content-type")?.includes("json"))
     throw new Error(
       "Live research service unavailable. Configure the research API or import your data.",

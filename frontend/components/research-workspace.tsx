@@ -14,6 +14,7 @@ import {
   Trash2,
   Download,
   ArrowRight,
+  FlaskConical,
 } from "lucide-react";
 import { BASE_PATH } from "@/lib/deployment";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@/lib/research";
 import type { Fact } from "@/lib/api";
 import Chart from "./chart";
+import QuantLab from "./quant-lab";
 
 const percent = (v: number | null) =>
   v === null ? "—" : (v * 100).toFixed(2) + "%";
@@ -77,11 +79,15 @@ export default function ResearchWorkspace() {
         : raw;
   const section = path.startsWith("/models")
     ? "models"
+    : path.startsWith("/quant-lab")
+      ? "quant"
     : path.startsWith("/report-builder")
       ? "report"
       : "research";
   const [query, setQuery] = useState(""),
     [results, setResults] = useState<Security[]>([]),
+    [kind, setKind] = useState("all"),
+    [selected, setSelected] = useState<Security | null>(null),
     [symbol, setSymbol] = useState(""),
     [filing, setFiling] = useState<Filing | null>(null),
     [prices, setPrices] = useState<Price[]>([]),
@@ -106,6 +112,7 @@ export default function ResearchWorkspace() {
         setPrices(s.prices || []);
         setBench(s.bench || []);
         setFiling(s.filing || null);
+        setSelected(s.selected || null);
       }
     } catch {}
     setReady(true);
@@ -115,12 +122,12 @@ export default function ResearchWorkspace() {
       try {
         localStorage.setItem(
           "research-workspace-v1",
-          JSON.stringify({ notes, title, symbol, prices, bench, filing }),
+          JSON.stringify({ notes, title, symbol, prices, bench, filing, selected }),
         );
       } catch {
         setError("Browser storage is full. Export your report before leaving.");
       }
-  }, [ready, notes, title, symbol, prices, bench, filing]);
+  }, [ready, notes, title, symbol, prices, bench, filing, selected]);
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -135,27 +142,33 @@ export default function ResearchWorkspace() {
   const search = () =>
     act(async () => {
       const q = encodeURIComponent(query.trim());
-      const [issuers, securities] = await Promise.allSettled([
-        researchFetch<Security[]>("/search?q=" + q),
-        researchFetch<Security[]>("/market-search?q=" + q),
-      ]);
-      if (issuers.status === "rejected" && securities.status === "rejected")
+      const tasks: Promise<Security[]>[] = [];
+      if (kind === "all" || kind === "stock")
+        tasks.push(researchFetch<Security[]>("/search?q=" + q));
+      if (kind === "all" || kind === "stock" || kind === "etf")
+        tasks.push(researchFetch<Security[]>("/market-search?q=" + q));
+      if (query.trim().length >= 2 && !["stock", "etf"].includes(kind))
+        tasks.push(researchFetch<Security[]>("/fixed-income?q=" + q + "&kind=" + kind));
+      const responses = await Promise.allSettled(tasks);
+      if (responses.every(r => r.status === "rejected"))
         throw new Error(
           "Live research service unavailable. Configure the API or import data.",
         );
-      const combined = [
-        ...(issuers.status === "fulfilled" ? issuers.value : []),
-        ...(securities.status === "fulfilled" ? securities.value : []),
-      ];
+      const combined = responses.flatMap(r => r.status === "fulfilled" ? r.value : [])
+        .filter(s => kind !== "etf" || s.type === "ETF")
+        .filter(s => kind !== "stock" || !s.type || s.type === "EQUITY");
       setResults(
         combined.filter(
-          (v, i) => combined.findIndex((x) => x.ticker === v.ticker) === i,
+          (v, i) => combined.findIndex((x) => (x.id || x.ticker) === (v.id || v.ticker)) === i,
         ),
       );
+      if (responses.some(r => r.status === "rejected"))
+        setError("Some data sources were unavailable. Results may be incomplete.");
     });
   const load = (s: Security) =>
     act(async () => {
       setSymbol(s.ticker);
+      setSelected(s);
       setPrices([]);
       setBench([]);
       setResults([]);
@@ -187,6 +200,7 @@ export default function ResearchWorkspace() {
           "Invalid filing JSON. Provide name, annual and quarterly arrays of sourced financial facts.",
         );
       setFiling({ ...f, source: "User import" });
+      setSelected(null);
       setSymbol(f.cik || f.name);
       setError("");
     } catch (e) {
@@ -267,6 +281,7 @@ export default function ResearchWorkspace() {
           {[
             ["/", "Dashboard", BarChart3],
             ["/models", "Model lab", Activity],
+            ["/quant-lab", "Quant engine", FlaskConical],
             ["/report-builder", "Report builder", FileText],
           ].map(([href, label, Icon]) => {
             const I = Icon as typeof Activity;
@@ -279,6 +294,8 @@ export default function ResearchWorkspace() {
                       ? href === "/"
                       : section === "models"
                         ? href === "/models"
+                        : section === "quant"
+                          ? href === "/quant-lab"
                         : href === "/report-builder"
                   )
                     ? "current"
@@ -300,6 +317,8 @@ export default function ResearchWorkspace() {
             ? "Security dashboard"
             : section === "models"
               ? "Quantitative model lab"
+              : section === "quant"
+                ? "Quantitative modeling engine"
               : "Research report builder"}
         </h1>
         <p className="research-sub">
@@ -307,6 +326,8 @@ export default function ResearchWorkspace() {
             ? "Search companies, inspect filings and bring market prices into your research."
             : section === "models"
               ? "Compare strategies on aligned price history. Adjust the evaluation window and risk penalty."
+              : section === "quant"
+                ? "Explore credit scenarios, cash flows, simulations, portfolio risk and economic context."
               : "Arrange your notes, financial evidence and model findings into a shareable report."}
         </p>
         <aside className="project-credit" aria-label="About this project">
@@ -336,11 +357,20 @@ export default function ResearchWorkspace() {
                 }}
               >
                 <input
-                  placeholder="Company name or ticker"
+                  placeholder="Name, ticker or CUSIP"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   required
                 />
+                <select aria-label="Asset class" value={kind} onChange={e => setKind(e.target.value)}>
+                  <option value="all">All assets</option>
+                  <option value="stock">Stocks</option>
+                  <option value="etf">ETFs</option>
+                  <option value="corporate">Corporate bonds</option>
+                  <option value="municipal">Municipal bonds</option>
+                  <option value="government">Government bonds</option>
+                  <option value="treasury">US Treasuries</option>
+                </select>
                 <button disabled={busy}>
                   <Search size={16} /> Search securities
                 </button>
@@ -348,16 +378,15 @@ export default function ResearchWorkspace() {
               {results.map((s) => (
                 <button
                   className="security-result"
-                  key={s.cik || s.ticker}
+                  key={s.id || s.cik || s.ticker}
                   onClick={() => void load(s)}
                 >
-                  {s.ticker} · {s.name} <ArrowRight size={15} />
+                  {s.ticker} · {s.name} {s.type && <small>{s.type} {s.source ? "· " + s.source : ""}</small>} <ArrowRight size={15} />
                 </button>
               ))}
               <small>
-                Live search requires the research API. Search stocks and ETFs by
-                name or ticker. SEC financial statements are available for
-                reporting issuers.
+                Search stocks and ETFs by name or ticker, and bonds by issuer or identifier.
+                Sources include SEC, Yahoo Finance, OpenFIGI and US Treasury Fiscal Data.
               </small>
             </section>
             {symbol && (
@@ -366,10 +395,17 @@ export default function ResearchWorkspace() {
                   <h2>
                     {filing?.name || symbol} · {symbol}
                   </h2>
-                  <button onClick={() => void market()} disabled={busy}>
+                  {!selected?.source && <button onClick={() => void market()} disabled={busy}>
                     Load market prices
-                  </button>
+                  </button>}
                 </div>
+                {selected?.source && <div>
+                  <p>Source: {selected.source}. Fixed-income identifiers are reference data. Auction yields are not live secondary-market quotes.</p>
+                  {Object.entries(selected.details || {}).filter(([,v]) => v && v !== "null").map(([k,v]) =>
+                    <p key={k}>{k.replaceAll("_", " ")} · {v}</p>)}
+                  {selected.source_url && <a href={selected.source_url} target="_blank" rel="noreferrer">View source ↗</a>}
+                  <button onClick={() => setNotes(n => [...n, {id:crypto.randomUUID(), title:selected.name, body:`${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(selected.details || {}).filter(([,v]) => v && v !== "null").map(([k,v]) => k + ": " + v).join("; ")}`}])}>Add security to report</button>
+                </div>}
                 {filing && (
                   <>
                     <div className="research-row">
@@ -637,6 +673,7 @@ export default function ResearchWorkspace() {
             )}
           </section>
         )}
+        {section === "quant" && <QuantLab symbol={symbol} prices={prices} bench={bench} filing={filing} addNote={n => setNotes(a => [...a, n])} />}
         {section === "report" && (
           <section className="research-card">
             <label className="slider-label">

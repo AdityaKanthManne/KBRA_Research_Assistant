@@ -3,6 +3,7 @@ export function generateStaticParams() {
   return [
     [],
     ["models"],
+    ["quant-lab"],
     ["report-builder"],
     ["companies"],
     ["companies", "DEMO"],

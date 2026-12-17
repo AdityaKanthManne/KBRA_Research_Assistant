@@ -42,7 +42,7 @@ test("research dashboard, statements, model sliders and editable report", async 
     await route.fulfill({ json: data });
   });
   await page.goto("/");
-  await page.getByPlaceholder("Company name or ticker").fill("TEST");
+  await page.getByPlaceholder("Name, ticker or CUSIP").fill("TEST");
   await page.getByRole("button", { name: "Search securities" }).click();
   await page.getByRole("button", { name: /TEST · Test Company/ }).click();
   await expect(
@@ -70,4 +70,24 @@ test("research dashboard, statements, model sliders and editable report", async 
   await expect(page.getByLabel("Note content").last()).toHaveValue(
     "Additional research",
   );
+});
+
+test("fixed-income search opens source details and adds a report note", async ({ page }) => {
+  await page.route("**/api/research/fixed-income?**", async route => {
+    await route.fulfill({ json: [{
+      ticker: "912797VA2", name: "US Treasury Bill", cik: "",
+      type: "Treasury", source: "US Treasury Fiscal Data",
+      source_url: "https://fiscaldata.treasury.gov/",
+      details: { maturity_date: "2027-01-01" },
+    }] });
+  });
+  await page.goto("/");
+  await page.getByLabel("Asset class").selectOption("treasury");
+  await page.getByPlaceholder("Name, ticker or CUSIP").fill("912797VA2");
+  await page.getByRole("button", { name: "Search securities" }).click();
+  await page.getByRole("button", { name: /912797VA2 · US Treasury Bill/ }).click();
+  await expect(page.getByText("maturity date · 2027-01-01")).toBeVisible();
+  await page.getByRole("button", { name: "Add security to report" }).click();
+  await page.getByRole("link", { name: "Report builder" }).click();
+  await expect(page.getByLabel("Note title").last()).toHaveValue("US Treasury Bill");
 });

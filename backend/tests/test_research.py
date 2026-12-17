@@ -3,6 +3,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
+from backend.app.research import fixed_income_search
 
 
 def test_company_rejects_invalid_cik():
@@ -31,3 +32,27 @@ def test_adjusted_market_prices():
         with TestClient(app) as client:
             response = client.get('/api/research/prices/TEST')
         assert response.json() == [{'date': '2024-01-01', 'close': 42.5}]
+
+
+def test_treasury_cusip_search():
+    fixed_income_search.cache_clear()
+    with patch("backend.app.research.httpx.get") as get:
+        get.return_value.json.return_value = {"data": [{
+            "cusip": "912797VA2", "security_type": "Bill",
+            "security_term": "13-Week", "maturity_date": "2027-01-01",
+        }]}
+        rows = fixed_income_search("912797VA2", "treasury", 0)
+        assert rows[0]["type"] == "Treasury"
+        assert rows[0]["details"]["maturity_date"] == "2027-01-01"
+        assert "cusip:eq:912797VA2" in get.call_args.kwargs["params"]["filter"]
+
+
+def test_corporate_bond_search():
+    fixed_income_search.cache_clear()
+    with patch("backend.app.research.httpx.post") as post:
+        post.return_value.json.return_value = {"data": [{
+            "figi": "BBGTEST", "ticker": "IBM", "name": "IBM Bond", "marketSector": "Corp"
+        }]}
+        rows = fixed_income_search("IBM", "corporate", 0)
+        assert rows[0]["type"] == "Corporate bond"
+        assert post.call_args.kwargs["json"]["marketSecDes"] == "Corp"
