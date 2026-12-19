@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Chart from "./chart";
 import {
   creditLoss,
@@ -264,7 +263,7 @@ export default function QuantLab({
             )
           }
         >
-          Add to report
+          Add to notes
         </button>
       </section>
       <section className="research-card">
@@ -355,7 +354,7 @@ export default function QuantLab({
             )
           }
         >
-          Add to report
+          Add to notes
         </button>
       </section>
       <section className="research-card">
@@ -432,7 +431,7 @@ export default function QuantLab({
             )
           }
         >
-          Add to report
+          Add to notes
         </button>
       </section>
       <section className="research-card">
@@ -482,13 +481,13 @@ export default function QuantLab({
                 )
               }
             >
-              Add to report
+              Add to notes
             </button>
           </>
         ) : (
           <p>
             Load investment and benchmark prices on the dashboard with at least
-            31 matching dates. <Link href="/">Open dashboard</Link>
+            31 matching dates. <a href="#data">Go to data</a>
           </p>
         )}
       </section>
@@ -546,7 +545,7 @@ export default function QuantLab({
                 )
               }
             >
-              Add to report
+              Add to notes
             </button>
           </>
         )}
@@ -570,7 +569,7 @@ export default function QuantLab({
             )
           }
         >
-          Add checklist to report
+          Add checklist to notes
         </button>
         <small>
           This checklist uses predefined prompts. No AI service is connected.

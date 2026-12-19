@@ -1,12 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  BarChart3,
-  BookOpen,
-  FileText,
   Search,
   Upload,
   GripVertical,
@@ -14,14 +10,12 @@ import {
   Trash2,
   Download,
   ArrowRight,
-  FlaskConical,
 } from "lucide-react";
 import { BASE_PATH, STATIC_DEMO } from "@/lib/deployment";
 import {
   researchFetch,
   parsePrices,
   compareModels,
-  download,
   type Price,
   type Security,
   type Filing,
@@ -30,6 +24,7 @@ import {
 import type { Fact } from "@/lib/api";
 import Chart from "./chart";
 import QuantLab from "./quant-lab";
+import { downloadWorkspacePage } from "@/lib/page-export";
 
 const percent = (v: number | null) =>
   v === null ? "—" : (v * 100).toFixed(2) + "%";
@@ -77,13 +72,17 @@ export default function ResearchWorkspace() {
       BASE_PATH && raw.startsWith(BASE_PATH)
         ? raw.slice(BASE_PATH.length)
         : raw;
-  const section = path.startsWith("/models")
-    ? "models"
-    : path.startsWith("/quant-lab")
-      ? "quant"
-    : path.startsWith("/report-builder")
-      ? "report"
-      : "research";
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState(false);
+  useEffect(() => {
+    const anchors: Record<string, string> = {
+      "/models": "models",
+      "/quant-lab": "quant-engine",
+      "/report-builder": "notes",
+    };
+    const anchor = anchors[path.replace(/\/$/, "")];
+    if (anchor) window.location.replace(BASE_PATH + "/#" + anchor);
+  }, [path]);
   const [query, setQuery] = useState(""),
     [results, setResults] = useState<Security[]>([]),
     [kind, setKind] = useState("all"),
@@ -122,10 +121,18 @@ export default function ResearchWorkspace() {
       try {
         localStorage.setItem(
           "research-workspace-v1",
-          JSON.stringify({ notes, title, symbol, prices, bench, filing, selected }),
+          JSON.stringify({
+            notes,
+            title,
+            symbol,
+            prices,
+            bench,
+            filing,
+            selected,
+          }),
         );
       } catch {
-        setError("Browser storage is full. Export your report before leaving.");
+        setError("Browser storage is full. Download the page before leaving.");
       }
   }, [ready, notes, title, symbol, prices, bench, filing, selected]);
   const act = async (fn: () => Promise<void>) => {
@@ -148,22 +155,30 @@ export default function ResearchWorkspace() {
       if (kind === "all" || kind === "stock" || kind === "etf")
         tasks.push(researchFetch<Security[]>("/market-search?q=" + q));
       if (query.trim().length >= 2 && !["stock", "etf"].includes(kind))
-        tasks.push(researchFetch<Security[]>("/fixed-income?q=" + q + "&kind=" + kind));
+        tasks.push(
+          researchFetch<Security[]>("/fixed-income?q=" + q + "&kind=" + kind),
+        );
       const responses = await Promise.allSettled(tasks);
-      if (responses.every(r => r.status === "rejected"))
+      if (responses.every((r) => r.status === "rejected"))
         throw new Error(
           "Live research service unavailable. Configure the API or import data.",
         );
-      const combined = responses.flatMap(r => r.status === "fulfilled" ? r.value : [])
-        .filter(s => kind !== "etf" || s.type === "ETF")
-        .filter(s => kind !== "stock" || !s.type || s.type === "EQUITY");
+      const combined = responses
+        .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+        .filter((s) => kind !== "etf" || s.type === "ETF")
+        .filter((s) => kind !== "stock" || !s.type || s.type === "EQUITY");
       setResults(
         combined.filter(
-          (v, i) => combined.findIndex((x) => (x.id || x.ticker) === (v.id || v.ticker)) === i,
+          (v, i) =>
+            combined.findIndex(
+              (x) => (x.id || x.ticker) === (v.id || v.ticker),
+            ) === i,
         ),
       );
-      if (responses.some(r => r.status === "rejected"))
-        setError("Some data sources were unavailable. Results may be incomplete.");
+      if (responses.some((r) => r.status === "rejected"))
+        setError(
+          "Some data sources were unavailable. Results may be incomplete.",
+        );
     });
   const load = (s: Security) =>
     act(async () => {
@@ -174,9 +189,11 @@ export default function ResearchWorkspace() {
       setResults([]);
       setFiling(null);
       if (s.cik) {
-        try { setFiling(await researchFetch<Filing>("/company/" + s.cik)); }
-        catch (e) {
-          if (!(STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL)) throw e;
+        try {
+          setFiling(await researchFetch<Filing>("/company/" + s.cik));
+        } catch (e) {
+          if (!(STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL))
+            throw e;
         }
       }
     });
@@ -268,80 +285,75 @@ export default function ResearchWorkspace() {
       a.splice(j, 0, item);
       return a;
     });
-  const exportReport = () =>
-    download(
-      (title || "research").replace(/[^a-z0-9]+/gi, "-") + ".md",
-      `# ${title}\n\nSecurity: ${symbol || "Unspecified"}\n\nProject by Aditya Kanth Manne · Independent KBRA application project\n\n` +
-        notes.map((n) => `## ${n.title}\n\n${n.body}`).join("\n\n"),
-      "text/markdown",
-    );
+  const exportPage = async () => {
+    if (!workspaceRef.current) return;
+    setExporting(true);
+    try {
+      await downloadWorkspacePage(workspaceRef.current, symbol);
+    } catch {
+      setError("Page export failed. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
-    <div className="research-app">
+    <div className="research-app" ref={workspaceRef}>
       <header className="research-header">
-        <Link href="/" className="research-brand">
-          <img className="kbra-logo" src={`${BASE_PATH}/kbra.webp`} alt="KBRA" width={239} height={48} />
-          <span className="research-brand-name">Credit Research Workbench<small>Aditya Kanth Manne · Application project</small></span>
-        </Link>
-        <nav>
-          {[
-            ["/", "Dashboard", BarChart3],
-            ["/models", "Model lab", Activity],
-            ["/quant-lab", "Quant engine", FlaskConical],
-            ["/report-builder", "Report builder", FileText],
-          ].map(([href, label, Icon]) => {
-            const I = Icon as typeof Activity;
-            return (
-              <Link
-                key={String(href)}
-                className={
-                  (
-                    section === "research"
-                      ? href === "/"
-                      : section === "models"
-                        ? href === "/models"
-                        : section === "quant"
-                          ? href === "/quant-lab"
-                        : href === "/report-builder"
-                  )
-                    ? "current"
-                    : ""
-                }
-                href={String(href)}
-              >
-                <I size={17} />
-                {String(label)}
-              </Link>
-            );
-          })}
+        <a href="#data" className="research-brand">
+          <img
+            className="kbra-logo"
+            src={`${BASE_PATH}/kbra.webp`}
+            alt="KBRA"
+            width={239}
+            height={48}
+          />
+          <span className="research-brand-name">
+            Credit Research Workbench
+            <small>Aditya Kanth Manne · Application project</small>
+          </span>
+        </a>
+        <nav aria-label="Workspace sections">
+          <a href="#data">Data</a>
+          <a href="#models">Models</a>
+          <a href="#quant-engine">Quant engine</a>
+          <a href="#notes">Notes</a>
         </nav>
+        <button
+          className="page-download"
+          onClick={() => void exportPage()}
+          disabled={exporting}
+          data-export-ignore
+        >
+          <Download size={17} />{" "}
+          {exporting ? "Preparing…" : "Download entire page"}
+        </button>
       </header>
       <main className="research-main">
         <div className="research-kicker">INVESTMENT RESEARCH WORKSPACE</div>
-        <h1>
-          {section === "research"
-            ? "Security dashboard"
-            : section === "models"
-              ? "Quantitative model lab"
-              : section === "quant"
-                ? "Quantitative modeling engine"
-              : "Research report builder"}
-        </h1>
+        <h1>Credit research workspace</h1>
         <p className="research-sub">
-          {section === "research"
-            ? "Search companies, inspect filings and bring market prices into your research."
-            : section === "models"
-              ? "Compare strategies on aligned price history. Adjust the evaluation window and risk penalty."
-              : section === "quant"
-                ? "Explore credit scenarios, cash flows, simulations, portfolio risk and economic context."
-              : "Arrange your notes, financial evidence and model findings into a shareable report."}
+          Load an investment, compare models and explore credit scenarios in one
+          workspace.
         </p>
         <aside className="project-credit" aria-label="About this project">
           <div className="project-credit-line" aria-hidden="true" />
           <div>
             <div className="project-credit-heading">About this project</div>
-            <p>Created by <strong>Aditya Kanth Manne</strong> as an independent portfolio project in support of my application for the <strong>KBRA 2027 Summer Intern – Quantitative Modeling</strong> position in New York.</p>
-            <p>An independent quantitative research platform for corporate financial analysis, credit risk modeling, financial forecasting, and reproducible research. Explore stock and ETF data, compare quantitative strategies, and assemble investment reports.</p>
-            <p className="project-tagline">Quantitative research with transparent assumptions.</p>
+            <p>
+              Created by <strong>Aditya Kanth Manne</strong> as an independent
+              portfolio project in support of my application for the{" "}
+              <strong>KBRA 2027 Summer Intern – Quantitative Modeling</strong>{" "}
+              position in New York.
+            </p>
+            <p>
+              An independent quantitative research platform for corporate
+              financial analysis, credit risk modeling, financial forecasting,
+              and reproducible research. Explore stock and ETF data, compare
+              quantitative strategies, and document investment research.
+            </p>
+            <p className="project-tagline">
+              Quantitative research with transparent assumptions.
+            </p>
           </div>
         </aside>
         {error && (
@@ -350,244 +362,319 @@ export default function ResearchWorkspace() {
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        {section === "research" && (
-          <>
-            {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
-              <div className="project-credit" role="note">
-                <div className="project-credit-line" aria-hidden="true" />
-                <div><strong>GitHub Pages data mode</strong>
-                  <p>US listings and selected bond identifiers come from published snapshots. Treasury searches use live US Treasury data. Price histories are available for selected symbols. Other securities can be imported by CSV.</p>
-                </div>
+        <section id="data" className="workspace-section">
+          <h2 className="workspace-heading">01 · Load data</h2>
+          {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
+            <div className="project-credit" role="note">
+              <div className="project-credit-line" aria-hidden="true" />
+              <div>
+                <strong>GitHub Pages data mode</strong>
+                <p>
+                  US listings and selected bond identifiers come from published
+                  snapshots. Treasury searches use live US Treasury data. Price
+                  histories are available for selected symbols. Other securities
+                  can be imported by CSV.
+                </p>
               </div>
-            )}
-            <section className="research-card">
-              <h2>Find a security</h2>
-              <form
-                className="research-row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void search();
-                }}
+            </div>
+          )}
+          <section className="research-card">
+            <h2>Find a security</h2>
+            <form
+              className="research-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void search();
+              }}
+            >
+              <input
+                placeholder="Name, ticker or CUSIP"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                required
+              />
+              <select
+                aria-label="Asset class"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
               >
-                <input
-                  placeholder="Name, ticker or CUSIP"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  required
-                />
-                <select aria-label="Asset class" value={kind} onChange={e => setKind(e.target.value)}>
-                  <option value="all">All assets</option>
-                  <option value="stock">Stocks</option>
-                  <option value="etf">ETFs</option>
-                  <option value="corporate">Corporate bonds</option>
-                  <option value="municipal">Municipal bonds</option>
-                  <option value="government">Government bonds</option>
-                  <option value="treasury">US Treasuries</option>
-                </select>
-                <button disabled={busy}>
-                  <Search size={16} /> Search securities
-                </button>
-              </form>
-              {results.map((s) => (
-                <button
-                  className="security-result"
-                  key={s.id || s.cik || s.ticker}
-                  onClick={() => void load(s)}
-                >
-                  {s.ticker} · {s.name} {s.type && <small>{s.type} {s.source ? "· " + s.source : ""}</small>} <ArrowRight size={15} />
-                </button>
-              ))}
-              <small>
-                Search stocks and ETFs by name or ticker, and bonds by issuer or identifier.
-                Sources include SEC, Yahoo Finance, OpenFIGI and US Treasury Fiscal Data.
-              </small>
-            </section>
-            {symbol && (
-              <section className="research-card">
-                <div className="research-row">
-                  <h2>
-                    {filing?.name || symbol} · {symbol}
-                  </h2>
-                  {!selected?.source && <button onClick={() => void market()} disabled={busy}>
+                <option value="all">All assets</option>
+                <option value="stock">Stocks</option>
+                <option value="etf">ETFs</option>
+                <option value="corporate">Corporate bonds</option>
+                <option value="municipal">Municipal bonds</option>
+                <option value="government">Government bonds</option>
+                <option value="treasury">US Treasuries</option>
+              </select>
+              <button disabled={busy}>
+                <Search size={16} /> Search securities
+              </button>
+            </form>
+            {results.map((s) => (
+              <button
+                className="security-result"
+                key={s.id || s.cik || s.ticker}
+                onClick={() => void load(s)}
+              >
+                {s.ticker} · {s.name}{" "}
+                {s.type && (
+                  <small>
+                    {s.type} {s.source ? "· " + s.source : ""}
+                  </small>
+                )}{" "}
+                <ArrowRight size={15} />
+              </button>
+            ))}
+            <small>
+              Search stocks and ETFs by name or ticker, and bonds by issuer or
+              identifier. Sources include SEC, Yahoo Finance, OpenFIGI and US
+              Treasury Fiscal Data.
+            </small>
+          </section>
+          {symbol && (
+            <section className="research-card">
+              <div className="research-row">
+                <h2>
+                  {filing?.name || symbol} · {symbol}
+                </h2>
+                {!selected?.source && (
+                  <button onClick={() => void market()} disabled={busy}>
                     Load market prices
-                  </button>}
-                </div>
-                {selected?.source && <div>
-                  <p>Source: {selected.source}. Fixed-income identifiers are reference data. Auction yields are not live secondary-market quotes.</p>
-                  {Object.entries(selected.details || {}).filter(([,v]) => v && v !== "null").map(([k,v]) =>
-                    <p key={k}>{k.replaceAll("_", " ")} · {v}</p>)}
-                  {selected.source_url && <a href={selected.source_url} target="_blank" rel="noreferrer">View source ↗</a>}
-                  <button onClick={() => setNotes(n => [...n, {id:crypto.randomUUID(), title:selected.name, body:`${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(selected.details || {}).filter(([,v]) => v && v !== "null").map(([k,v]) => k + ": " + v).join("; ")}`}])}>Add security to report</button>
-                </div>}
-                {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && !selected?.source && !filing && (
-                  <p>Financial statements are available for issuers with published SEC snapshots. <a href={"https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(symbol)} target="_blank" rel="noreferrer">Search SEC filings ↗</a></p>
+                  </button>
                 )}
-                {filing && (
-                  <>
-                    <div className="research-row">
-                      <h3>Financial statements</h3>
-                      {(["annual", "quarterly"] as const).map((p) => (
-                        <button
-                          className={period === p ? "selected" : ""}
-                          key={p}
-                          onClick={() => setPeriod(p)}
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="table-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Metric</th>
+              </div>
+              {selected?.source && (
+                <div>
+                  <p>
+                    Source: {selected.source}. Fixed-income identifiers are
+                    reference data. Auction yields are not live secondary-market
+                    quotes.
+                  </p>
+                  {Object.entries(selected.details || {})
+                    .filter(([, v]) => v && v !== "null")
+                    .map(([k, v]) => (
+                      <p key={k}>
+                        {k.replaceAll("_", " ")} · {v}
+                      </p>
+                    ))}
+                  {selected.source_url && (
+                    <a
+                      href={selected.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      View source ↗
+                    </a>
+                  )}
+                  <button
+                    onClick={() =>
+                      setNotes((n) => [
+                        ...n,
+                        {
+                          id: crypto.randomUUID(),
+                          title: selected.name,
+                          body: `${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(
+                            selected.details || {},
+                          )
+                            .filter(([, v]) => v && v !== "null")
+                            .map(([k, v]) => k + ": " + v)
+                            .join("; ")}`,
+                        },
+                      ])
+                    }
+                  >
+                    Add security to notes
+                  </button>
+                </div>
+              )}
+              {STATIC_DEMO &&
+                !process.env.NEXT_PUBLIC_RESEARCH_API_URL &&
+                !selected?.source &&
+                !filing && (
+                  <p>
+                    Financial statements are available for issuers with
+                    published SEC snapshots.{" "}
+                    <a
+                      href={
+                        "https://www.sec.gov/edgar/search/#/q=" +
+                        encodeURIComponent(symbol)
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Search SEC filings ↗
+                    </a>
+                  </p>
+                )}
+              {filing && (
+                <>
+                  <div className="research-row">
+                    <h3>Financial statements</h3>
+                    {(["annual", "quarterly"] as const).map((p) => (
+                      <button
+                        className={period === p ? "selected" : ""}
+                        key={p}
+                        onClick={() => setPeriod(p)}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Metric</th>
+                          {[...new Set(facts.map((f) => f.end))]
+                            .sort()
+                            .slice(-5)
+                            .map((d) => (
+                              <th key={d}>{d}</th>
+                            ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {keys.map((k, i) => (
+                          <tr key={k}>
+                            <td>{names[i]}</td>
                             {[...new Set(facts.map((f) => f.end))]
                               .sort()
                               .slice(-5)
-                              .map((d) => (
-                                <th key={d}>{d}</th>
-                              ))}
+                              .map((d) => {
+                                const f = facts.find(
+                                  (f) => f.metric === k && f.end === d,
+                                );
+                                return (
+                                  <td key={d}>
+                                    {f ? (
+                                      <button
+                                        onClick={() => addFact(f)}
+                                        title="Add sourced fact to notes"
+                                      >
+                                        {(f.value / 1e6).toLocaleString()} +
+                                      </button>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </td>
+                                );
+                              })}
                           </tr>
-                        </thead>
-                        <tbody>
-                          {keys.map((k, i) => (
-                            <tr key={k}>
-                              <td>{names[i]}</td>
-                              {[...new Set(facts.map((f) => f.end))]
-                                .sort()
-                                .slice(-5)
-                                .map((d) => {
-                                  const f = facts.find(
-                                    (f) => f.metric === k && f.end === d,
-                                  );
-                                  return (
-                                    <td key={d}>
-                                      {f ? (
-                                        <button
-                                          onClick={() => addFact(f)}
-                                          title="Add sourced fact to report"
-                                        >
-                                          {(f.value / 1e6).toLocaleString()} +
-                                        </button>
-                                      ) : (
-                                        "—"
-                                      )}
-                                    </td>
-                                  );
-                                })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <small>
-                      USD millions. Select a value to add its filing reference
-                      to the report.
-                    </small>
-                    <div className="research-metrics">
-                      {[
-                        [
-                          "Interest coverage",
-                          "operating_income",
-                          "interest_expense",
-                        ],
-                        [
-                          "Current ratio",
-                          "current_assets",
-                          "current_liabilities",
-                        ],
-                        ["Net margin", "net_income", "revenue"],
-                        ["Liabilities / assets", "liabilities", "assets"],
-                      ].map(([label, a, b]) => {
-                        const numerator = facts
-                            .filter((f) => f.metric === a)
-                            .at(-1),
-                          denominator = facts.find(
-                            (f) => f.metric === b && f.end === numerator?.end,
-                          );
-                        return (
-                          <div key={label}>
-                            <small>{label}</small>
-                            <strong>
-                              {numerator && denominator && denominator.value > 0
-                                ? label.includes("margin") ||
-                                  label.includes("/ assets")
-                                  ? percent(numerator.value / denominator.value)
-                                  : (
-                                      numerator.value / denominator.value
-                                    ).toFixed(2) + "×"
-                                : "—"}
-                            </strong>
-                          </div>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <small>
+                    USD millions. Select a value to add its filing reference to
+                    your notes.
+                  </small>
+                  <div className="research-metrics">
+                    {[
+                      [
+                        "Interest coverage",
+                        "operating_income",
+                        "interest_expense",
+                      ],
+                      [
+                        "Current ratio",
+                        "current_assets",
+                        "current_liabilities",
+                      ],
+                      ["Net margin", "net_income", "revenue"],
+                      ["Liabilities / assets", "liabilities", "assets"],
+                    ].map(([label, a, b]) => {
+                      const numerator = facts
+                          .filter((f) => f.metric === a)
+                          .at(-1),
+                        denominator = facts.find(
+                          (f) => f.metric === b && f.end === numerator?.end,
                         );
-                      })}
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
-            <section className="research-card">
-              <h2>Financial statement import</h2>
-              <p>
-                Alternatively import a filing JSON with name, cik, annual and
-                quarterly arrays. Each fact needs metric, value, unit, end and
-                filed. Include source_url for provenance.
-              </p>
-              <label className="upload-label">
-                <Upload size={16} /> Import financial statements
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={(e) => void importFiling(e.target.files?.[0])}
-                />
-              </label>
-            </section>
-            <section className="research-card">
-              <h2>Price data</h2>
-              <p>
-                Import adjusted closing prices for any stock, ETF or investment.
-                Supply the benchmark separately for alpha and beta.
-              </p>
-              <div className="research-row">
-                {[false, true].map((b) => (
-                  <label className="upload-label" key={String(b)}>
-                    <Upload size={16} />
-                    {b ? "Import benchmark CSV" : "Import investment CSV"}
-                    <input
-                      type="file"
-                      accept=".csv,text/csv"
-                      onChange={(e) => void importFile(e.target.files?.[0], b)}
-                    />
-                  </label>
-                ))}
-              </div>
-              <small>
-                CSV columns: date, adjusted_close (or close). At least 60
-                observations.
-              </small>
-              {prices.length > 0 && (
-                <>
-                  <small>Price history through {prices.at(-1)?.date}{STATIC_DEMO ? " · Published snapshot" : ""}</small>
-                  <Chart
-                    data={prices.slice(-252)}
-                    lines={["close"]}
-                    kind="line"
-                  />
-                  <Link className="research-action" href="/models">
-                    Compare models <ArrowRight size={16} />
-                  </Link>
+                      return (
+                        <div key={label}>
+                          <small>{label}</small>
+                          <strong>
+                            {numerator && denominator && denominator.value > 0
+                              ? label.includes("margin") ||
+                                label.includes("/ assets")
+                                ? percent(numerator.value / denominator.value)
+                                : (numerator.value / denominator.value).toFixed(
+                                    2,
+                                  ) + "×"
+                              : "—"}
+                          </strong>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </>
               )}
             </section>
-          </>
-        )}
-        {section === "models" && (
+          )}
           <section className="research-card">
+            <h2>Financial statement import</h2>
+            <p>
+              Alternatively import a filing JSON with name, cik, annual and
+              quarterly arrays. Each fact needs metric, value, unit, end and
+              filed. Include source_url for provenance.
+            </p>
+            <label className="upload-label">
+              <Upload size={16} /> Import financial statements
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => void importFiling(e.target.files?.[0])}
+              />
+            </label>
+          </section>
+          <section className="research-card">
+            <h2>Price data</h2>
+            <p>
+              Import adjusted closing prices for any stock, ETF or investment.
+              Supply the benchmark separately for alpha and beta.
+            </p>
+            <div className="research-row">
+              {[false, true].map((b) => (
+                <label className="upload-label" key={String(b)}>
+                  <Upload size={16} />
+                  {b ? "Import benchmark CSV" : "Import investment CSV"}
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={(e) => void importFile(e.target.files?.[0], b)}
+                  />
+                </label>
+              ))}
+            </div>
+            <small>
+              CSV columns: date, adjusted_close (or close). At least 60
+              observations.
+            </small>
+            {prices.length > 0 && (
+              <>
+                <small>
+                  Price history through {prices.at(-1)?.date}
+                  {STATIC_DEMO ? " · Published snapshot" : ""}
+                </small>
+                <Chart
+                  data={prices.slice(-252)}
+                  lines={["close"]}
+                  kind="line"
+                />
+                <a className="research-action" href="#models">
+                  Compare models <ArrowRight size={16} />
+                </a>
+              </>
+            )}
+          </section>
+        </section>
+        <section id="models" className="workspace-section">
+          <h2 className="workspace-heading">02 · Model lab</h2>
+          <div className="research-card">
             <h2>Strategy comparison · {symbol || "No investment loaded"}</h2>
             {!prices.length || !bench.length ? (
               <p>
-                Load investment and benchmark prices on the dashboard first.{" "}
-                <Link href="/">Open dashboard</Link>
+                Load investment and benchmark prices above to compare
+                strategies.
               </p>
             ) : (
               <>
@@ -688,13 +775,23 @@ export default function ResearchWorkspace() {
                 )}
               </>
             )}
-          </section>
-        )}
-        {section === "quant" && <QuantLab symbol={symbol} prices={prices} bench={bench} filing={filing} addNote={n => setNotes(a => [...a, n])} />}
-        {section === "report" && (
-          <section className="research-card">
+          </div>
+        </section>
+        <section id="quant-engine" className="workspace-section">
+          <h2 className="workspace-heading">03 · Quant engine</h2>
+          <QuantLab
+            symbol={symbol}
+            prices={prices}
+            bench={bench}
+            filing={filing}
+            addNote={(n) => setNotes((a) => [...a, n])}
+          />
+        </section>
+        <section id="notes" className="workspace-section">
+          <h2 className="workspace-heading">04 · Research notes</h2>
+          <div className="research-card">
             <label className="slider-label">
-              Report title
+              Workspace title
               <input value={title} onChange={(e) => setTitle(e.target.value)} />
             </label>
             <p>Drag notes to reorder them, or use the move buttons.</p>
@@ -768,15 +865,16 @@ export default function ResearchWorkspace() {
               >
                 <Plus size={16} /> Add note
               </button>
-              <button onClick={exportReport}>
-                <Download size={16} /> Export Markdown
+              <button onClick={() => void exportPage()}>
+                <Download size={16} /> Download entire page
               </button>
-              <button onClick={() => window.print()}>Print / Save PDF</button>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
         <footer>
-          Independent application project by Aditya Kanth Manne. Not affiliated with or endorsed by KBRA. Data and notes are stored in this browser. Verify sources before making investment decisions.
+          Independent application project by Aditya Kanth Manne. Not affiliated
+          with or endorsed by KBRA. Data and notes are stored in this browser.
+          Verify sources before making investment decisions.
         </footer>
       </main>
     </div>

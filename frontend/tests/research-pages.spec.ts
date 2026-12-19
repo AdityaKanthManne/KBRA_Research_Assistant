@@ -43,7 +43,7 @@ test("published search and price snapshots work without a backend", async ({
 });
 
 test("economic charts load without a FRED key", async ({ page }) => {
-  await page.goto(prefix + "/quant-lab/");
+  await page.goto(prefix + "/");
   await expect(page.getByRole("img", { name: /value by date/ })).toBeVisible();
   await page.getByLabel("Economic series").selectOption("UNRATE");
   await expect(

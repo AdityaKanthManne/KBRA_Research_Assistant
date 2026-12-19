@@ -2788,3 +2788,38 @@ pre {
 @media (max-width: 800px) {
   .quant-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.research-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.research-header nav a:hover { background: #393a3d; }
+.page-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  background: #efc13e !important;
+  color: #202124;
+  border-color: #efc13e !important;
+}
+.workspace-section {
+  scroll-margin-top: 110px;
+  margin: 32px 0;
+}
+.workspace-heading {
+  font-size: 23px;
+  font-weight: 700;
+  border-bottom: 2px solid #e4b52e;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+.research-action { display: inline-flex; }
+.research-app a:not(.research-brand):not(.research-action):not(nav a) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .research-header { position: relative; gap: 10px; }
+  .workspace-section { scroll-margin-top: 12px; }
+}

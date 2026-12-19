@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 const facts = [
   {
     metric: "revenue",
@@ -59,15 +60,21 @@ test("research dashboard, statements, model sliders and editable report", async 
   await expect(page.getByText("Alpha / yr")).toBeVisible();
   await page.getByRole("slider").first().fill("100");
   await page.getByRole("button", { name: "Add note" }).first().click();
-  await page.getByRole("link", { name: "Report builder" }).click();
+  await page.getByRole("link", { name: "Notes" }).click();
   await expect(page.getByLabel("Note title").last()).toHaveValue(
     "Buy and hold analysis",
   );
-  await page.getByRole("button", { name: "Add note" }).click();
+  await page.locator("#notes").getByRole("button", { name: "Add note" }).click();
   await page.getByLabel("Note content").last().fill("Additional research");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export Markdown" }).click();
-  expect((await download).suggestedFilename()).toContain(".md");
+  await page.getByRole("button", { name: "Download entire page" }).first().click();
+  const file = await download;
+  expect(file.suggestedFilename()).toContain(".html");
+  const html = await readFile((await file.path())!, "utf8");
+  expect(html).toContain("Additional research");
+  expect(html).toContain("Expected loss by scenario");
+  expect(html).toContain("Alpha / yr");
+  expect(html).toContain("data:image/");
   await page.reload();
   await expect(page.getByLabel("Note content").last()).toHaveValue(
     "Additional research",
@@ -100,15 +107,15 @@ test("fixed-income search opens source details and adds a report note", async ({
     .getByRole("button", { name: /912797VA2 · US Treasury Bill/ })
     .click();
   await expect(page.getByText("maturity date · 2027-01-01")).toBeVisible();
-  await page.getByRole("button", { name: "Add security to report" }).click();
-  await page.getByRole("link", { name: "Report builder" }).click();
+  await page.getByRole("button", { name: "Add security to notes" }).click();
+  await page.getByRole("link", { name: "Notes" }).click();
   await expect(page.getByLabel("Note title").last()).toHaveValue(
     "US Treasury Bill",
   );
 });
 
 test("quant engine shows responsive model visuals", async ({ page }) => {
-  await page.goto("/quant-lab");
+  await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Expected loss by scenario" }),
   ).toBeVisible();
@@ -122,8 +129,8 @@ test("quant engine shows responsive model visuals", async ({ page }) => {
   const pd = page.getByRole("slider", { name: /Probability of default/ });
   await pd.fill("0.2");
   await expect(page.getByText("20.00%", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Add to report" }).first().click();
-  await page.getByRole("link", { name: "Report builder" }).click();
+  await page.getByRole("button", { name: "Add to notes" }).first().click();
+  await page.getByRole("link", { name: "Notes" }).click();
   await expect(page.getByLabel("Note title").last()).toHaveValue(
     /credit stress/,
   );
