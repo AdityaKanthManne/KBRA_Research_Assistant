@@ -8,9 +8,15 @@ test("static research workspace routes and local report persistence", async ({
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const logo = page.getByRole("img", { name: "KBRA" });
     await expect(logo).toBeVisible();
-    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.getByLabel("About this project")).toContainText("Aditya Kanth Manne");
-    await expect(page.getByLabel("About this project")).toContainText("KBRA 2027 Summer Intern");
+    await expect
+      .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(page.getByLabel("About this project")).toContainText(
+      "Aditya Kanth Manne",
+    );
+    await expect(page.getByLabel("About this project")).toContainText(
+      "KBRA 2027 Summer Intern",
+    );
   }
   await page.getByRole("button", { name: "Add note" }).click();
   await page.getByLabel("Note content").last().fill("Research evidence");
@@ -18,4 +24,20 @@ test("static research workspace routes and local report persistence", async ({
   await expect(page.getByLabel("Note content").last()).toHaveValue(
     "Research evidence",
   );
+});
+
+test("published search and price snapshots work without a backend", async ({
+  page,
+}) => {
+  await page.goto(prefix + "/");
+  await page.getByPlaceholder("Name, ticker or CUSIP").fill("AAPL");
+  await page.getByRole("button", { name: "Search securities" }).click();
+  await page
+    .getByRole("button", { name: /AAPL · Apple Inc/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Load market prices" }).click();
+  await expect(page.getByText(/Price history through/)).toBeVisible();
+  await page.getByRole("link", { name: "Compare models" }).click();
+  await expect(page.getByText("Alpha / yr")).toBeVisible();
 });

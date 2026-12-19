@@ -1,5 +1,13 @@
 # Live research workspace
 
+## GitHub Pages fallback
+
+When `RESEARCH_API_URL` is unset, the published site searches a snapshot of US exchange listings and selected OpenFIGI bond identifiers. US Treasury search calls the public Treasury API directly from the browser. Selected stocks and ETFs have dated Yahoo Finance price snapshots. Other price histories can be imported as CSV.
+
+The Pages workflow refreshes public snapshots on weekday evenings and on deployment. Optional GitHub Actions secrets `SEC_USER_AGENT` and `OPENFIGI_API_KEY` enable SEC filing snapshot refreshes and higher OpenFIGI limits. Use an identifying name and real contact email for SEC access. SEC snapshots cover the issuers listed in `scripts/refresh_public_catalog.py`. Without a hosted API, arbitrary live quotes and full issuer financials are unavailable.
+
+For full live search and financial data, configure `RESEARCH_API_URL` as described below.
+
 ## Multi-asset search
 
 Select All assets, Stocks, ETFs, Corporate bonds, Municipal bonds, Government bonds or US Treasuries on the dashboard. Search by name, ticker or CUSIP where supported.

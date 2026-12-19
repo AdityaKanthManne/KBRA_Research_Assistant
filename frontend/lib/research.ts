@@ -1,4 +1,4 @@
-import { BASE_PATH } from "./deployment";
+import { BASE_PATH, STATIC_DEMO } from "./deployment";
 import type { Fact } from "./api";
 export type Price = { date: string; close: number };
 export type Security = {
@@ -23,6 +23,10 @@ export const researchBase =
   process.env.NEXT_PUBLIC_RESEARCH_API_URL?.replace(/\/$/, "") ||
   BASE_PATH + "/api/research";
 export async function researchFetch<T>(path: string): Promise<T> {
+  if (STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL) {
+    const { staticResearch } = await import("./static-research");
+    return (await staticResearch(path)) as T;
+  }
   const response = await fetch(researchBase + path, {
     signal: AbortSignal.timeout(45000),
   });

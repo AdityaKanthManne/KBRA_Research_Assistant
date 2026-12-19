@@ -16,7 +16,7 @@ import {
   ArrowRight,
   FlaskConical,
 } from "lucide-react";
-import { BASE_PATH } from "@/lib/deployment";
+import { BASE_PATH, STATIC_DEMO } from "@/lib/deployment";
 import {
   researchFetch,
   parsePrices,
@@ -173,7 +173,12 @@ export default function ResearchWorkspace() {
       setBench([]);
       setResults([]);
       setFiling(null);
-      if (s.cik) setFiling(await researchFetch<Filing>("/company/" + s.cik));
+      if (s.cik) {
+        try { setFiling(await researchFetch<Filing>("/company/" + s.cik)); }
+        catch (e) {
+          if (!(STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL)) throw e;
+        }
+      }
     });
   const market = () =>
     act(async () => {
@@ -347,6 +352,14 @@ export default function ResearchWorkspace() {
         )}
         {section === "research" && (
           <>
+            {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
+              <div className="project-credit" role="note">
+                <div className="project-credit-line" aria-hidden="true" />
+                <div><strong>GitHub Pages data mode</strong>
+                  <p>US listings and selected bond identifiers come from published snapshots. Treasury searches use live US Treasury data. Price histories are available for selected symbols. Other securities can be imported by CSV.</p>
+                </div>
+              </div>
+            )}
             <section className="research-card">
               <h2>Find a security</h2>
               <form
@@ -406,6 +419,9 @@ export default function ResearchWorkspace() {
                   {selected.source_url && <a href={selected.source_url} target="_blank" rel="noreferrer">View source ↗</a>}
                   <button onClick={() => setNotes(n => [...n, {id:crypto.randomUUID(), title:selected.name, body:`${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(selected.details || {}).filter(([,v]) => v && v !== "null").map(([k,v]) => k + ": " + v).join("; ")}`}])}>Add security to report</button>
                 </div>}
+                {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && !selected?.source && !filing && (
+                  <p>Financial statements are available for issuers with published SEC snapshots. <a href={"https://www.sec.gov/edgar/search/#/q=" + encodeURIComponent(symbol)} target="_blank" rel="noreferrer">Search SEC filings ↗</a></p>
+                )}
                 {filing && (
                   <>
                     <div className="research-row">
@@ -551,6 +567,7 @@ export default function ResearchWorkspace() {
               </small>
               {prices.length > 0 && (
                 <>
+                  <small>Price history through {prices.at(-1)?.date}{STATIC_DEMO ? " · Published snapshot" : ""}</small>
                   <Chart
                     data={prices.slice(-252)}
                     lines={["close"]}
