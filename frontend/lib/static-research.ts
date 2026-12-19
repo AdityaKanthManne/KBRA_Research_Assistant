@@ -133,5 +133,11 @@ export async function staticResearch(path: string): Promise<unknown> {
       );
     }
   }
+  if (u.pathname.startsWith("/macro/")) {
+    const series = u.pathname.slice("/macro/".length);
+    if (!["FEDFUNDS", "CPIAUCSL", "UNRATE", "DGS10", "T10Y2Y"].includes(series))
+      throw new Error("Unsupported economic series.");
+    return readJson("macro/" + series + ".json");
+  }
   throw new Error("This feature requires a hosted research API.");
 }

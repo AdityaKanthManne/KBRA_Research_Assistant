@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Chart from "./chart";
 import {
@@ -125,7 +125,14 @@ export default function QuantLab({
   const [weight, setWeight] = useState(0.6),
     [shock, setShock] = useState(0.5);
   const [series, setSeries] = useState("FEDFUNDS"),
-    [macro, setMacro] = useState<{ date: string; value: number | null }[]>([]);
+    [macro, setMacro] = useState<
+      {
+        date: string;
+        value: number | null;
+        source?: string;
+        vintage?: string;
+      }[]
+    >([]);
   const [message, setMessage] = useState(""),
     [loading, setLoading] = useState(false);
   const loss = creditLoss(pd, lgd, ead),
@@ -139,24 +146,39 @@ export default function QuantLab({
   const risk = portfolioRisk(prices, bench, weight);
   const add = (title: string, body: string) =>
     addNote({ id: crypto.randomUUID(), title, body });
-  const loadMacro = async () => {
+  const [years, setYears] = useState(5);
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setMessage("");
     setMacro([]);
-    try {
-      setMacro(await researchFetch("/macro/" + series));
-    } catch {
-      setMessage(
-        "Economic data unavailable. Configure FRED_API_KEY on the research API.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-  const macroPoints = macro
-    .filter((r): r is { date: string; value: number } => r.value !== null)
-    .slice(-120)
-    .map((r) => ({ date: r.date, value: r.value }));
+    researchFetch<typeof macro>("/macro/" + series)
+      .then((rows) => {
+        if (active) setMacro(rows);
+      })
+      .catch(() => {
+        if (active)
+          setMessage(
+            "Economic data is temporarily unavailable. Please try again later.",
+          );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [series]);
+  const cutoff = new Date();
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - years);
+  const recent = macro.filter(
+    (r) => r.value !== null && r.date >= cutoff.toISOString().slice(0, 10),
+  );
+  const stride = Math.max(1, Math.ceil(recent.length / 250));
+  const sampled = recent.filter((_, i) => i % stride === 0);
+  if (recent.length && sampled.at(-1) !== recent.at(-1))
+    sampled.push(recent[recent.length - 1]);
+  const macroPoints = sampled.map((r) => ({ date: r.date, value: r.value! }));
   const prompts = [
     "Verify the filing dates and reconcile the latest cash balance with near-term liabilities.",
     "Review interest coverage and identify which assumptions drive the downside scenario.",
@@ -487,22 +509,40 @@ export default function QuantLab({
             <option value="DGS10">10-year Treasury yield</option>
             <option value="T10Y2Y">10Y–2Y spread</option>
           </select>
-          <button disabled={loading} onClick={() => void loadMacro()}>
-            {loading ? "Loading…" : "Load FRED series"}
-          </button>
+          <select
+            aria-label="Economic chart range"
+            value={years}
+            onChange={(e) => setYears(+e.target.value)}
+          >
+            <option value={1}>1 year</option>
+            <option value={5}>5 years</option>
+            <option value={10}>10 years</option>
+          </select>
         </div>
+        {loading && <p>Loading economic series…</p>}
         {message && <p role="alert">{message}</p>}
         {macroPoints.length > 0 && (
           <>
             <Chart data={macroPoints} lines={["value"]} kind="line" />
             <small>
-              FRED · Current vintage, latest {macroPoints.length} observations.
+              <a
+                href={"https://fred.stlouisfed.org/series/" + series}
+                target="_blank"
+                rel="noreferrer"
+              >
+                FRED / ALFRED ↗
+              </a>{" "}
+              · Latest observation {recent.at(-1)?.date}
+              {macro.at(-1)?.vintage
+                ? " · Vintage " + macro.at(-1)?.vintage
+                : ""}
+              {stride > 1 ? " · Chart sampled for display" : ""}
             </small>
             <button
               onClick={() =>
                 add(
                   "Economic context",
-                  `FRED ${series}: ${macroPoints.at(-1)!.value} on ${macroPoints.at(-1)!.date}. Current vintage.`,
+                  `FRED ${series}: ${macroPoints.at(-1)!.value} on ${macroPoints.at(-1)!.date}. Vintage ${macro.at(-1)?.vintage || "current"}.`,
                 )
               }
             >
@@ -510,7 +550,6 @@ export default function QuantLab({
             </button>
           </>
         )}
-        <small>Requires a FRED API key on the research service.</small>
       </section>
       <section className="research-card">
         <h2>Research checklist</h2>

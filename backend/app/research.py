@@ -2,6 +2,8 @@
 
 import re
 import os
+import csv
+import io
 from functools import lru_cache
 from typing import Literal
 from time import time
@@ -110,7 +112,34 @@ def fixed_income(
 def macro(series: str):
     if series not in {"FEDFUNDS", "CPIAUCSL", "UNRATE", "DGS10", "T10Y2Y"}:
         raise ProviderError("Unsupported economic series.")
-    return FREDProvider().observations(series)
+    if os.getenv("FRED_API_KEY"):
+        return FREDProvider().observations(series)
+    try:
+        response = httpx.get(
+            "https://alfred.stlouisfed.org/graph/alfredgraph.csv",
+            params={"id": series}, timeout=30, follow_redirects=True,
+        )
+        response.raise_for_status()
+        reader = csv.DictReader(io.StringIO(response.text.lstrip("\ufeff")))
+        column = next(c for c in (reader.fieldnames or []) if c == series or c.startswith(series + "_"))
+        vintage = column.removeprefix(series + "_")
+        if len(vintage) == 8:
+            vintage = f"{vintage[:4]}-{vintage[4:6]}-{vintage[6:]}"
+        rows = []
+        for row in reader:
+            try:
+                value = float(row[column])
+                day = date.fromisoformat(row["observation_date"]).isoformat()
+                if abs(value) < 1e10:
+                    rows.append({"date": day, "value": value, "source": "ALFRED",
+                                 "vintage": vintage, "availability": "published vintage"})
+            except (ValueError, TypeError, KeyError):
+                continue
+        if not rows:
+            raise ValueError("Empty series")
+        return rows
+    except (httpx.HTTPError, StopIteration, ValueError):
+        raise ProviderError("Public economic data is temporarily unavailable.") from None
 
 
 @router.get("/search")

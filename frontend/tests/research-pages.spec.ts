@@ -41,3 +41,14 @@ test("published search and price snapshots work without a backend", async ({
   await page.getByRole("link", { name: "Compare models" }).click();
   await expect(page.getByText("Alpha / yr")).toBeVisible();
 });
+
+test("economic charts load without a FRED key", async ({ page }) => {
+  await page.goto(prefix + "/quant-lab/");
+  await expect(page.getByRole("img", { name: /value by date/ })).toBeVisible();
+  await page.getByLabel("Economic series").selectOption("UNRATE");
+  await expect(
+    page.getByRole("link", { name: /FRED \/ ALFRED/ }),
+  ).toHaveAttribute("href", "https://fred.stlouisfed.org/series/UNRATE");
+  await page.getByLabel("Economic chart range").selectOption("10");
+  await expect(page.getByRole("img", { name: /value by date/ })).toBeVisible();
+});

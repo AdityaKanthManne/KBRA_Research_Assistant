@@ -2,6 +2,8 @@
 
 ## GitHub Pages fallback
 
+Economic charts use published ALFRED vintage snapshots for FEDFUNDS, CPIAUCSL, UNRATE, DGS10 and T10Y2Y. The Pages workflow refreshes them using public CSV downloads without a FRED API key. Observation dates and vintage dates are displayed separately. The hosted API also falls back to public ALFRED downloads when `FRED_API_KEY` is unset.
+
 When `RESEARCH_API_URL` is unset, the published site searches a snapshot of US exchange listings and selected OpenFIGI bond identifiers. US Treasury search calls the public Treasury API directly from the browser. Selected stocks and ETFs have dated Yahoo Finance price snapshots. Other price histories can be imported as CSV.
 
 The Pages workflow refreshes public snapshots on weekday evenings and on deployment. Optional GitHub Actions secrets `SEC_USER_AGENT` and `OPENFIGI_API_KEY` enable SEC filing snapshot refreshes and higher OpenFIGI limits. Use an identifying name and real contact email for SEC access. SEC snapshots cover the issuers listed in `scripts/refresh_public_catalog.py`. Without a hosted API, arbitrary live quotes and full issuer financials are unavailable.

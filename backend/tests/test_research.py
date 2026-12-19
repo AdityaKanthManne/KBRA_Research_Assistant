@@ -6,6 +6,17 @@ from backend.app.main import app
 from backend.app.research import fixed_income_search
 
 
+def test_macro_public_fallback(monkeypatch):
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    with patch("backend.app.research.httpx.get") as get:
+        get.return_value.text = "observation_date,UNRATE_20261205\n2026-11-01,4.2\n"
+        with TestClient(app) as client:
+            response = client.get("/api/research/macro/UNRATE")
+        assert response.status_code == 200
+        assert response.json()[0]["value"] == 4.2
+        assert response.json()[0]["vintage"] == "2026-12-05"
+
+
 def test_company_rejects_invalid_cik():
     with TestClient(app) as client:
         assert client.get('/api/research/company/invalid').status_code == 502
