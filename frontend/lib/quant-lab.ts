@@ -35,21 +35,56 @@ export function simulateTerminal(
     return (seed + 1) / 4294967297;
   };
   const terminal: number[] = [];
+  const normals: number[] = [];
   for (let i = 0; i < count; i++) {
     const z =
       Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
     const t = days / 252;
+    normals.push(z);
     terminal.push(
       initial *
         Math.exp((drift - (vol * vol) / 2) * t + vol * Math.sqrt(t) * z),
     );
   }
   terminal.sort((a, b) => a - b);
+  normals.sort((a, b) => a - b);
+  const bands = Array.from({ length: 13 }, (_, i) => {
+    const day = (days * i) / 12;
+    const t = day / 252;
+    const price = (p: number) =>
+      initial *
+      Math.exp(
+        (drift - (vol * vol) / 2) * t +
+          vol * Math.sqrt(t) * quantile(normals, p),
+      );
+    return {
+      day: Number(day.toFixed(1)),
+      p05: price(0.05),
+      median: price(0.5),
+      p95: price(0.95),
+    };
+  });
+  const min = terminal[0],
+    max = terminal[terminal.length - 1];
+  const binCount = max === min ? 1 : 14;
+  const width = (max - min) / binCount;
+  const histogram = Array.from({ length: binCount }, (_, i) => ({
+    range: `$${(min + i * width).toFixed(0)}–$${(min + (i + 1) * width).toFixed(0)}`,
+    draws: 0,
+  }));
+  for (const value of terminal) {
+    const index = width
+      ? Math.min(binCount - 1, Math.floor((value - min) / width))
+      : 0;
+    histogram[index].draws++;
+  }
   return {
     p05: quantile(terminal, 0.05),
     median: quantile(terminal, 0.5),
     p95: quantile(terminal, 0.95),
     below: terminal.filter((v) => v < initial).length / count,
+    bands,
+    histogram,
   };
 }
 export function portfolioRisk(

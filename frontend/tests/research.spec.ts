@@ -60,7 +60,9 @@ test("research dashboard, statements, model sliders and editable report", async 
   await page.getByRole("slider").first().fill("100");
   await page.getByRole("button", { name: "Add note" }).first().click();
   await page.getByRole("link", { name: "Report builder" }).click();
-  await expect(page.getByLabel("Note title").last()).toHaveValue("Buy and hold analysis");
+  await expect(page.getByLabel("Note title").last()).toHaveValue(
+    "Buy and hold analysis",
+  );
   await page.getByRole("button", { name: "Add note" }).click();
   await page.getByLabel("Note content").last().fill("Additional research");
   const download = page.waitForEvent("download");
@@ -72,22 +74,57 @@ test("research dashboard, statements, model sliders and editable report", async 
   );
 });
 
-test("fixed-income search opens source details and adds a report note", async ({ page }) => {
-  await page.route("**/api/research/fixed-income?**", async route => {
-    await route.fulfill({ json: [{
-      ticker: "912797VA2", name: "US Treasury Bill", cik: "",
-      type: "Treasury", source: "US Treasury Fiscal Data",
-      source_url: "https://fiscaldata.treasury.gov/",
-      details: { maturity_date: "2027-01-01" },
-    }] });
+test("fixed-income search opens source details and adds a report note", async ({
+  page,
+}) => {
+  await page.route("**/api/research/fixed-income?**", async (route) => {
+    await route.fulfill({
+      json: [
+        {
+          ticker: "912797VA2",
+          name: "US Treasury Bill",
+          cik: "",
+          type: "Treasury",
+          source: "US Treasury Fiscal Data",
+          source_url: "https://fiscaldata.treasury.gov/",
+          details: { maturity_date: "2027-01-01" },
+        },
+      ],
+    });
   });
   await page.goto("/");
   await page.getByLabel("Asset class").selectOption("treasury");
   await page.getByPlaceholder("Name, ticker or CUSIP").fill("912797VA2");
   await page.getByRole("button", { name: "Search securities" }).click();
-  await page.getByRole("button", { name: /912797VA2 · US Treasury Bill/ }).click();
+  await page
+    .getByRole("button", { name: /912797VA2 · US Treasury Bill/ })
+    .click();
   await expect(page.getByText("maturity date · 2027-01-01")).toBeVisible();
   await page.getByRole("button", { name: "Add security to report" }).click();
   await page.getByRole("link", { name: "Report builder" }).click();
-  await expect(page.getByLabel("Note title").last()).toHaveValue("US Treasury Bill");
+  await expect(page.getByLabel("Note title").last()).toHaveValue(
+    "US Treasury Bill",
+  );
+});
+
+test("quant engine shows responsive model visuals", async ({ page }) => {
+  await page.goto("/quant-lab");
+  await expect(
+    page.getByRole("heading", { name: "Expected loss by scenario" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Cash allocation" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /p05, median, p95 by day/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: /draws by range/ })).toBeVisible();
+  const pd = page.getByRole("slider", { name: /Probability of default/ });
+  await pd.fill("0.2");
+  await expect(page.getByText("20.00%", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Add to report" }).first().click();
+  await page.getByRole("link", { name: "Report builder" }).click();
+  await expect(page.getByLabel("Note title").last()).toHaveValue(
+    /credit stress/,
+  );
 });

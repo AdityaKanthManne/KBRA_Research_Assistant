@@ -65,6 +65,41 @@ function Metrics({ items }: { items: [string, string][] }) {
     </div>
   );
 }
+function ComparisonBars({
+  items,
+  format,
+  scale,
+}: {
+  items: { label: string; value: number; color: string }[];
+  format: (n: number) => string;
+  scale?: number;
+}) {
+  const max = Math.max(...items.map((i) => Math.abs(i.value)), scale || 0);
+  return (
+    <div className="quant-visual">
+      {items.map((i) => (
+        <div className="quant-bar-row" key={i.label}>
+          <div>
+            <span>{i.label}</span>
+            <strong>{format(i.value)}</strong>
+          </div>
+          <div className="quant-bar-track" aria-hidden="true">
+            <span
+              style={{
+                width: (max ? (Math.abs(i.value) / max) * 100 : 0) + "%",
+                background: i.color,
+              }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+const gold = "#a57512",
+  slate = "#475569",
+  rust = "#c06332",
+  blue = "#6476a6";
 export default function QuantLab({
   symbol,
   prices,
@@ -95,6 +130,11 @@ export default function QuantLab({
     [loading, setLoading] = useState(false);
   const loss = creditLoss(pd, lgd, ead),
     payments = waterfall(cash, senior, mezz);
+  const stressedLoss = creditLoss(
+    Math.min(1, pd * (1 + shock)),
+    Math.min(1, lgd * (1 + shock)),
+    ead,
+  );
   const sim = simulateTerminal(100, drift, vol, days);
   const risk = portfolioRisk(prices, bench, weight);
   const add = (title: string, body: string) =>
@@ -182,6 +222,14 @@ export default function QuantLab({
             ],
           ]}
         />
+        <h3 className="quant-chart-title">Expected loss by scenario</h3>
+        <ComparisonBars
+          format={dollars}
+          items={[
+            { label: "Base", value: loss, color: gold },
+            { label: "Stressed", value: stressedLoss, color: rust },
+          ]}
+        />
         <small>
           Stress scales PD and LGD by 1 + severity, capped at 100%. Assumptions
           are illustrative.
@@ -238,6 +286,45 @@ export default function QuantLab({
             ["Shortfall", dollars(payments.shortfall)],
           ]}
         />
+        <h3 className="quant-chart-title">Cash allocation</h3>
+        <div
+          className="quant-stack"
+          role="img"
+          aria-label={`Senior ${dollars(payments.senior)}, mezzanine ${dollars(payments.mezzanine)}, residual ${dollars(payments.residual)}`}
+        >
+          {[
+            { label: "Senior", value: payments.senior, color: slate },
+            { label: "Mezzanine", value: payments.mezzanine, color: gold },
+            { label: "Residual", value: payments.residual, color: blue },
+          ].map((i) => (
+            <span
+              key={i.label}
+              style={{
+                width: (cash ? (i.value / cash) * 100 : 0) + "%",
+                background: i.color,
+              }}
+            />
+          ))}
+        </div>
+        <div className="quant-legend">
+          {[
+            ["Senior", slate],
+            ["Mezzanine", gold],
+            ["Residual", blue],
+          ].map(([label, color]) => (
+            <span key={label}>
+              <i style={{ background: color }} />
+              {label}
+            </span>
+          ))}
+        </div>
+        <ComparisonBars
+          format={dollars}
+          scale={senior + mezz}
+          items={[
+            { label: "Unpaid claims", value: payments.shortfall, color: rust },
+          ]}
+        />
         <button
           onClick={() =>
             add(
@@ -290,6 +377,27 @@ export default function QuantLab({
             ["Below initial", pct(sim.below)],
           ]}
         />
+        <h3 className="quant-chart-title">Projected percentile paths</h3>
+        <Chart
+          data={sim.bands}
+          x="day"
+          lines={["p05", "median", "p95"]}
+          kind="line"
+          height={230}
+        />
+        <small>
+          Trading days on the horizontal axis. Lines show marginal 5th, 50th and
+          95th percentiles.
+        </small>
+        <h3 className="quant-chart-title">Terminal price distribution</h3>
+        <Chart
+          data={sim.histogram}
+          x="range"
+          lines={["draws"]}
+          kind="bar"
+          height={190}
+        />
+        <small>Number of simulated terminal prices in each dollar range.</small>
         <small>
           Constant drift and volatility. Results exclude jumps and transaction
           costs.
@@ -328,6 +436,15 @@ export default function QuantLab({
                 ["Daily historical VaR 95%", pct(risk.dailyVar95)],
                 ["Training volatility", pct(risk.trainVol)],
                 ["Holdout volatility", pct(risk.holdoutVol)],
+              ]}
+            />
+            <h3 className="quant-chart-title">Volatility comparison</h3>
+            <ComparisonBars
+              format={pct}
+              items={[
+                { label: "Full period", value: risk.annualVol, color: gold },
+                { label: "Training", value: risk.trainVol, color: slate },
+                { label: "Holdout", value: risk.holdoutVol, color: blue },
               ]}
             />
             <small>
