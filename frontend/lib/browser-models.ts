@@ -260,13 +260,8 @@ const creditFeatures = [
   "loan_age",
   "interest_rate",
 ] as const;
-export function browserCredit(
-  data: DemoDataset,
-  c: Record<string, unknown>,
-): Result {
-  const penalty = 1 / bound(c.regularization, 0.01, 100, "Logistic C");
-  if (c.seed !== 42)
-    throw new Error("The published synthetic loan snapshot has fixed seed 42.");
+export function fitCreditModel(data: DemoDataset, regularization: number) {
+  const penalty = 1 / bound(regularization, 0.01, 100, "Logistic C");
   const train = data.loans.filter((r) => r.outcome_end < "2021-01-01"),
     test = data.loans.filter(
       (r) => r.baseline_date >= "2021-01-01" && r.baseline_date < "2024-01-01",
@@ -310,6 +305,25 @@ export function browserCredit(
   }
   if (!converged)
     throw new Error("Logistic fit did not converge; no research run saved.");
+  return {
+    beta,
+    means: scaler.means,
+    scales: scaler.scales,
+    train,
+    test,
+    scaler,
+  };
+}
+export function browserCredit(
+  data: DemoDataset,
+  c: Record<string, unknown>,
+): Result {
+  if (c.seed !== 42)
+    throw new Error("The published synthetic loan snapshot has fixed seed 42.");
+  const { beta, scaler, train, test } = fitCreditModel(
+    data,
+    Number(c.regularization),
+  );
   const probabilities = test.map((r) =>
       sigmoid(
         dot(beta, [1, ...scaler.transform(creditFeatures.map((k) => r[k]))]),

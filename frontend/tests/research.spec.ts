@@ -64,10 +64,16 @@ test("research dashboard, statements, model sliders and editable report", async 
   await expect(page.getByLabel("Note title").last()).toHaveValue(
     "Buy and hold analysis",
   );
-  await page.locator("#notes").getByRole("button", { name: "Add note" }).click();
+  await page
+    .locator("#notes")
+    .getByRole("button", { name: "Add note" })
+    .click();
   await page.getByLabel("Note content").last().fill("Additional research");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download entire page" }).first().click();
+  await page
+    .getByRole("button", { name: "Download entire page" })
+    .first()
+    .click();
   const file = await download;
   expect(file.suggestedFilename()).toContain(".html");
   const html = await readFile((await file.path())!, "utf8");
@@ -123,9 +129,8 @@ test("quant engine shows responsive model visuals", async ({ page }) => {
     page.getByRole("heading", { name: "Cash allocation" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("img", { name: /p05, median, p95 by day/ }),
+    page.getByRole("heading", { name: "Monte Carlo Simulation Studio" }),
   ).toBeVisible();
-  await expect(page.getByRole("img", { name: /draws by range/ })).toBeVisible();
   const pd = page.getByRole("slider", { name: /Probability of default/ });
   await pd.fill("0.2");
   await expect(page.getByText("20.00%", { exact: true }).first()).toBeVisible();

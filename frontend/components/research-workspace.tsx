@@ -24,6 +24,13 @@ import {
 import type { Fact } from "@/lib/api";
 import Chart from "./chart";
 import QuantLab from "./quant-lab";
+import MonteCarloStudio from "./monte-carlo-studio";
+import CreditStudio from "./credit-studio";
+import WaterfallStudio from "./waterfall-studio";
+import EconomicScenarioStudio from "./economic-scenario-studio";
+import AlphaBuilder from "./alpha-builder";
+import RegressionStudio from "./regression-studio";
+import ModelArena from "./model-arena";
 import { downloadWorkspacePage } from "@/lib/page-export";
 
 const percent = (v: number | null) =>
@@ -66,7 +73,49 @@ const initial: Note[] = [
     body: "Document liquidity, coverage and downside risks.",
   },
 ];
+type ActivityEntry = { id: string; time: string; action: string };
 export default function ResearchWorkspace() {
+  const [mode, setMode] = useState<"Beginner" | "Analyst" | "Researcher">(
+    "Analyst",
+  );
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const record = (action: string) =>
+    setActivity((a) =>
+      [
+        { id: crypto.randomUUID(), time: new Date().toISOString(), action },
+        ...a,
+      ].slice(0, 100),
+    );
+  const [preferencesReady, setPreferencesReady] = useState(false);
+  useEffect(() => {
+    try {
+      const p = JSON.parse(
+        localStorage.getItem("kbra-workspace-preferences") || "{}",
+      );
+      if (["Beginner", "Analyst", "Researcher"].includes(p.mode))
+        setMode(p.mode);
+      if (p.theme === "dark") setTheme("dark");
+      if (Array.isArray(p.activity)) setActivity(p.activity.slice(0, 100));
+    } catch {}
+    setPreferencesReady(true);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    if (preferencesReady) {
+      try {
+        localStorage.setItem(
+          "kbra-workspace-preferences",
+          JSON.stringify({ mode, theme, activity }),
+        );
+      } catch {}
+    }
+  }, [mode, theme, activity, preferencesReady]);
+  const [waterfallStress, setWaterfallStress] = useState<{
+    pd: number;
+    lgd?: number;
+    run: number;
+  } | null>(null);
   const raw = usePathname(),
     path =
       BASE_PATH && raw.startsWith(BASE_PATH)
@@ -188,6 +237,7 @@ export default function ResearchWorkspace() {
       setBench([]);
       setResults([]);
       setFiling(null);
+      record("Selected " + s.name + " (" + s.ticker + ")");
       if (s.cik) {
         try {
           setFiling(await researchFetch<Filing>("/company/" + s.cik));
@@ -205,6 +255,7 @@ export default function ResearchWorkspace() {
       ]);
       setPrices(p);
       setBench(b);
+      record("Loaded " + symbol + " and SPY price histories");
     });
   const importFiling = async (file: File | undefined) => {
     if (!file) return;
@@ -317,6 +368,7 @@ export default function ResearchWorkspace() {
           <a href="#models">Models</a>
           <a href="#quant-engine">Quant engine</a>
           <a href="#notes">Notes</a>
+          <a href="#timeline">Timeline</a>
         </nav>
         <button
           className="page-download"
@@ -335,6 +387,37 @@ export default function ResearchWorkspace() {
           Load an investment, compare models and explore credit scenarios in one
           workspace.
         </p>
+        <div className="studio-actions workspace-preferences">
+          <label>
+            Workspace mode{" "}
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as typeof mode)}
+            >
+              <option>Beginner</option>
+              <option>Analyst</option>
+              <option>Researcher</option>
+            </select>
+          </label>
+          <button
+            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+          >
+            {theme === "light" ? "Dark mode" : "Light mode"}
+          </button>
+        </div>
+        {mode === "Beginner" && (
+          <p className="studio-explanation">
+            Start by loading an investment, then adjust assumptions and run a
+            model. Open each methodology section to learn what the results mean.
+          </p>
+        )}
+        {mode === "Researcher" && (
+          <p className="studio-explanation">
+            Researcher view · Inspect seeds, coefficients, holdout metrics and
+            methodology in each studio. Results use the same calculations in
+            every mode.
+          </p>
+        )}
         <aside className="project-credit" aria-label="About this project">
           <div className="project-credit-line" aria-hidden="true" />
           <div>
@@ -669,6 +752,22 @@ export default function ResearchWorkspace() {
         </section>
         <section id="models" className="workspace-section">
           <h2 className="workspace-heading">02 · Model lab</h2>
+          <AlphaBuilder
+            prices={prices}
+            bench={bench}
+            symbol={symbol}
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
+          <ModelArena
+            prices={prices}
+            symbol={symbol}
+            onRun={record}
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
           <div className="research-card">
             <h2>Strategy comparison · {symbol || "No investment loaded"}</h2>
             {!prices.length || !bench.length ? (
@@ -779,6 +878,36 @@ export default function ResearchWorkspace() {
         </section>
         <section id="quant-engine" className="workspace-section">
           <h2 className="workspace-heading">03 · Quant engine</h2>
+          <RegressionStudio />
+          <MonteCarloStudio
+            onRun={record}
+            symbol={symbol}
+            loadedPrice={prices.at(-1)?.close}
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
+          <CreditStudio
+            onRun={record}
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
+          <EconomicScenarioStudio
+            onRun={record}
+            applyToWaterfall={(pd, lgd) =>
+              setWaterfallStress((s) => ({ pd, lgd, run: (s?.run || 0) + 1 }))
+            }
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
+          <WaterfallStudio
+            stress={waterfallStress}
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+          />
           <QuantLab
             symbol={symbol}
             prices={prices}
@@ -869,6 +998,32 @@ export default function ResearchWorkspace() {
                 <Download size={16} /> Download entire page
               </button>
             </div>
+          </div>
+        </section>
+        <section id="timeline" className="workspace-section">
+          <h2 className="workspace-heading">05 · Research timeline</h2>
+          <div className="research-card">
+            <p>
+              Research activity saved in this browser. Monte Carlo runs can be
+              restored from the studio’s experiment history.
+            </p>
+            {activity.length ? (
+              <ol className="activity-list">
+                {activity.map((entry) => (
+                  <li key={entry.id}>
+                    <time dateTime={entry.time}>
+                      {new Date(entry.time).toLocaleString()}
+                    </time>{" "}
+                    · {entry.action}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p>No recorded activity yet.</p>
+            )}
+            <button disabled={!activity.length} onClick={() => setActivity([])}>
+              Clear timeline
+            </button>
           </div>
         </section>
         <footer>

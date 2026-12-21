@@ -10,6 +10,14 @@ An independent portfolio research application by **Aditya Kanth Manne**. Explore
 
 > Independent portfolio research prototype. No affiliation with or endorsement by KBRA is implied. Demonstration companies, financials, prices, and loans are synthetic. This application does not issue credit ratings or establish real-world investment or credit performance.
 
+## Interactive Pages workspace
+
+The single-page workspace includes a browser-based Monte Carlo studio with seeded GBM paths, playback, seven chart views, path export and saved runs. The credit studio fits a logistic model to synthetic loans and exposes threshold diagnostics. Economic scenarios simulate correlated portfolio losses and can transfer a selected loss percentile to the monthly waterfall.
+
+The workspace also includes a draggable regression sandbox, an alpha signal builder and a chronological OLS/ridge/lasso comparison on loaded prices. Research notes and activity are stored in the current browser. Use **Download entire page** to share a static copy of the current workspace.
+
+The economic sensitivities and portfolio assumptions are illustrative. The model arena currently covers linear models. It does not implement random forests, gradient boosting, ARIMA or GARCH.
+
 ## What works
 
 - **Overview:** calculated company snapshot, illustrative loss comparison, saved experiments and guided demo.

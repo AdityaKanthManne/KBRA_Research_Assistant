@@ -113,6 +113,13 @@ export async function downloadWorkspacePage(root: HTMLElement, symbol: string) {
         copy.replaceWith(text);
       }
     }
+    if (original instanceof HTMLCanvasElement) {
+      const image = document.createElement("img");
+      image.src = original.toDataURL("image/png");
+      image.alt = original.getAttribute("aria-label") || "Research chart";
+      image.style.cssText = copy.style.cssText;
+      copy.replaceWith(image);
+    }
   });
   await Promise.all(images);
   clone

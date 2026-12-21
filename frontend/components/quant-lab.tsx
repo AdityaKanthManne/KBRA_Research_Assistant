@@ -1,12 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Chart from "./chart";
-import {
-  creditLoss,
-  waterfall,
-  simulateTerminal,
-  portfolioRisk,
-} from "@/lib/quant-lab";
+import { creditLoss, waterfall, portfolioRisk } from "@/lib/quant-lab";
 import {
   researchFetch,
   type Price,
@@ -118,9 +113,6 @@ export default function QuantLab({
   const [cash, setCash] = useState(100),
     [senior, setSenior] = useState(70),
     [mezz, setMezz] = useState(25);
-  const [drift, setDrift] = useState(0.06),
-    [vol, setVol] = useState(0.22),
-    [days, setDays] = useState(90);
   const [weight, setWeight] = useState(0.6),
     [shock, setShock] = useState(0.5);
   const [series, setSeries] = useState("FEDFUNDS"),
@@ -141,7 +133,6 @@ export default function QuantLab({
     Math.min(1, lgd * (1 + shock)),
     ead,
   );
-  const sim = simulateTerminal(100, drift, vol, days);
   const risk = portfolioRisk(prices, bench, weight);
   const add = (title: string, body: string) =>
     addNote({ id: crypto.randomUUID(), title, body });
@@ -351,83 +342,6 @@ export default function QuantLab({
             add(
               "Payment waterfall",
               `Cash ${dollars(cash)}. Senior paid ${dollars(payments.senior)}; mezzanine paid ${dollars(payments.mezzanine)}; residual ${dollars(payments.residual)}; shortfall ${dollars(payments.shortfall)}.`,
-            )
-          }
-        >
-          Add to notes
-        </button>
-      </section>
-      <section className="research-card">
-        <h2>Monte Carlo simulation</h2>
-        <p>
-          Geometric Brownian motion, starting at $100. 3,000 reproducible
-          terminal draws.
-        </p>
-        <Slider
-          label="Annual drift"
-          value={drift}
-          min={-0.5}
-          max={0.5}
-          step={0.01}
-          display={pct(drift)}
-          change={setDrift}
-        />
-        <Slider
-          label="Annual volatility"
-          value={vol}
-          min={0}
-          max={1}
-          step={0.01}
-          display={pct(vol)}
-          change={setVol}
-        />
-        <Slider
-          label="Trading days"
-          value={days}
-          min={1}
-          max={252}
-          step={1}
-          display={String(days)}
-          change={setDays}
-        />
-        <Metrics
-          items={[
-            ["5th percentile", dollars(sim.p05)],
-            ["Median", dollars(sim.median)],
-            ["95th percentile", dollars(sim.p95)],
-            ["Below initial", pct(sim.below)],
-          ]}
-        />
-        <h3 className="quant-chart-title">Projected percentile paths</h3>
-        <Chart
-          data={sim.bands}
-          x="day"
-          lines={["p05", "median", "p95"]}
-          kind="line"
-          height={230}
-        />
-        <small>
-          Trading days on the horizontal axis. Lines show marginal 5th, 50th and
-          95th percentiles.
-        </small>
-        <h3 className="quant-chart-title">Terminal price distribution</h3>
-        <Chart
-          data={sim.histogram}
-          x="range"
-          lines={["draws"]}
-          kind="bar"
-          height={190}
-        />
-        <small>Number of simulated terminal prices in each dollar range.</small>
-        <small>
-          Constant drift and volatility. Results exclude jumps and transaction
-          costs.
-        </small>
-        <button
-          onClick={() =>
-            add(
-              "Monte Carlo scenario",
-              `Drift ${pct(drift)}, volatility ${pct(vol)}, horizon ${days} days. Median ${dollars(sim.median)}, 5–95% range ${dollars(sim.p05)}–${dollars(sim.p95)}.`,
             )
           }
         >
