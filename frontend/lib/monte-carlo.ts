@@ -8,7 +8,13 @@ export type SimulationConfig = {
   seed: number;
   model: "GBM";
 };
-export type ConvergencePoint = { paths: number; mean: number };
+export type ConvergencePoint = {
+  paths: number;
+  mean: number;
+  standardError: number;
+};
+export const gbmExpectedMean = (initial: number, drift: number, days: number) =>
+  initial * Math.exp((drift * days) / 252);
 export type SimulationResult = {
   config: SimulationConfig;
   bins: number;

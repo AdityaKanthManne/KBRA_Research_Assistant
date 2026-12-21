@@ -529,7 +529,7 @@ export default function MonteCarloStudio({
           <div className="studio-monitor" role="status" aria-live="polite">
             <strong>
               {result
-                ? `Calculation complete — ${playing ? "playing simulation" : day === result.config.days ? "playback finished" : "playback paused"}`
+                ? `Calculation complete — ${playing ? "animated replay playing" : day === result.config.days ? "replay finished" : "replay paused"}`
                 : stage}
             </strong>
             {running && <progress max={totalPaths} value={progress} />}
@@ -579,6 +579,41 @@ export default function MonteCarloStudio({
                   compare={compare}
                   onSelect={setSelected}
                 />
+                {view === "convergence" && (
+                  <details className="studio-explanation" open>
+                    <summary>Convergence estimates</summary>
+                    <p>
+                      Gray reference · analytical GBM mean{" "}
+                      {money(result.expectedMean)}. Shading · approximate 95%
+                      sampling interval.
+                    </p>
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Paths</th>
+                            <th>Mean</th>
+                            <th>Standard error</th>
+                            <th>95% interval</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {result.convergence.map((p) => (
+                            <tr key={p.paths}>
+                              <td>{p.paths.toLocaleString()}</td>
+                              <td>{money(p.mean)}</td>
+                              <td>{money(p.standardError)}</td>
+                              <td>
+                                {money(p.mean - 1.96 * p.standardError)} –{" "}
+                                {money(p.mean + 1.96 * p.standardError)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                )}
               </div>
               <div className="studio-actions">
                 <button onClick={play}>

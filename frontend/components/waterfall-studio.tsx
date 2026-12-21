@@ -4,6 +4,7 @@ import Chart from "./chart";
 import {
   DEFAULT_WATERFALL,
   simulateWaterfall,
+  calibrateDefaultRate,
   type WaterfallConfig,
 } from "@/lib/waterfall-studio";
 const money = (v: number) =>
@@ -40,23 +41,48 @@ export default function WaterfallStudio({
   stress,
 }: {
   addNote: (title: string, body: string) => void;
-  stress?: { pd: number; lgd?: number; run: number } | null;
+  stress?: {
+    pd: number;
+    lgd?: number;
+    balance?: number;
+    targetLoss?: number;
+    run: number;
+  } | null;
 }) {
   const [config, setConfig] = useState(DEFAULT_WATERFALL);
   const [month, setMonth] = useState(1),
     [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (stress) {
-      setConfig((c) => ({
-        ...c,
-        defaultRate: stress.pd,
-        ...(stress.lgd === undefined ? {} : { recovery: 1 - stress.lgd }),
-      }));
+      setConfig((c) => {
+        const next = {
+          ...c,
+          defaultRate: stress.pd,
+          ...(stress.lgd === undefined ? {} : { recovery: 1 - stress.lgd }),
+          ...(stress.balance === undefined
+            ? {}
+            : {
+                collateral: stress.balance,
+                reserve: stress.balance * 0.02,
+                seniorShare: 0.7,
+                mezzShare: 0.25,
+              }),
+        };
+        if (stress.targetLoss !== undefined)
+          next.defaultRate = calibrateDefaultRate(next, stress.targetLoss);
+        return next;
+      });
       setMonth(1);
       setPlaying(false);
     }
   }, [stress]);
   const rows = useMemo(() => simulateWaterfall(config), [config]);
+  const wal = (key: "seniorPrincipal" | "mezzPrincipal") => {
+    const paid = rows.reduce((s, r) => s + r[key], 0);
+    return paid
+      ? rows.reduce((s, r) => s + (r[key] * r.month) / 12, 0) / paid
+      : null;
+  };
   const row = rows[Math.min(month, rows.length) - 1];
   useEffect(() => {
     if (!playing) return;
@@ -124,13 +150,67 @@ export default function WaterfallStudio({
               <input
                 type="range"
                 min={min}
-                max={max}
+                max={
+                  key === "collateral" || key === "reserve"
+                    ? Math.max(max, config[key])
+                    : max
+                }
                 step={step}
                 value={config[key]}
                 onChange={(e) => change(key, +e.target.value)}
               />
             </label>
           ))}
+          <label className="studio-field">
+            Payment priority
+            <select
+              value={config.proRata}
+              onChange={(e) => change("proRata", +e.target.value)}
+            >
+              <option value={0}>Sequential</option>
+              <option value={1}>Pro rata</option>
+            </select>
+          </label>
+          <label className="studio-field">
+            Default timing · {config.timing.toFixed(2)}
+            <input
+              type="range"
+              min="-1"
+              max="1"
+              step=".1"
+              value={config.timing}
+              onChange={(e) => change("timing", +e.target.value)}
+            />
+            <small>Front-loaded ← 0 → Back-loaded</small>
+          </label>
+          {(
+            [
+              ["ocTrigger", "Minimum overcollateralization", 2],
+              ["icTrigger", "Minimum interest coverage", 3],
+            ] as const
+          ).map(([key, label, max]) => (
+            <label key={key} className="studio-field">
+              {label} · {config[key].toFixed(2)}×
+              <input
+                type="range"
+                min="0"
+                max={max}
+                step=".05"
+                value={config[key]}
+                onChange={(e) => change(key, +e.target.value)}
+              />
+            </label>
+          ))}
+          <label className="studio-field">
+            <span>
+              <input
+                type="checkbox"
+                checked={config.diversion === 1}
+                onChange={(e) => change("diversion", +e.target.checked)}
+              />{" "}
+              Divert payments on trigger breach
+            </span>
+          </label>
         </details>
         <div className="studio-main">
           <div className="studio-actions">
@@ -215,6 +295,30 @@ export default function WaterfallStudio({
               <dt>Reserve balance</dt>
               <dd>{money(row.reserve)}</dd>
             </div>
+            <div>
+              <dt>Reserve draw</dt>
+              <dd>{money(row.reserveDraw)}</dd>
+            </div>
+            <div>
+              <dt>OC coverage</dt>
+              <dd>{row.oc?.toFixed(2) ?? "—"}×</dd>
+            </div>
+            <div>
+              <dt>IC coverage</dt>
+              <dd>{row.ic?.toFixed(2) ?? "—"}×</dd>
+            </div>
+            <div>
+              <dt>Trigger</dt>
+              <dd>{row.trigger ? "Breached" : "Passing"}</dd>
+            </div>
+            <div>
+              <dt>Senior WAL (paid principal)</dt>
+              <dd>{wal("seniorPrincipal")?.toFixed(2) ?? "—"} yr</dd>
+            </div>
+            <div>
+              <dt>Mezzanine WAL (paid principal)</dt>
+              <dd>{wal("mezzPrincipal")?.toFixed(2) ?? "—"} yr</dd>
+            </div>
           </dl>
           <div className="waterfall-status">
             {(
@@ -234,8 +338,8 @@ export default function WaterfallStudio({
             ))}
           </div>
           <small>
-            Shortfall this month · {money(row.shortfall)}. Principal is swept
-            sequentially. Remaining principal becomes due at final settlement.
+            Shortfall this month · {money(row.shortfall)}. Remaining principal
+            becomes due at final settlement.
           </small>
           <button
             onClick={() =>
@@ -252,9 +356,10 @@ export default function WaterfallStudio({
       <details className="studio-explanation">
         <summary>Scenario assumptions and limitations</summary>
         <p>
-          Annual default and prepayment rates convert to constant monthly
-          hazards. Performing collateral amortizes evenly over the remaining
-          term. Recoveries arrive after the selected delay.
+          Annual default and prepayment rates convert to monthly hazards. The
+          timing control tilts default hazards across the term. Performing
+          collateral amortizes evenly. Recoveries arrive after the selected
+          delay.
         </p>
         <p>
           Cash pays fees, senior interest, senior principal, mezzanine interest,

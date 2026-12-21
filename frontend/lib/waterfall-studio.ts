@@ -12,6 +12,11 @@ export type WaterfallConfig = {
   reserve: number;
   fee: number;
   term: number;
+  timing: number;
+  proRata: number;
+  ocTrigger: number;
+  icTrigger: number;
+  diversion: number;
 };
 export const DEFAULT_WATERFALL: WaterfallConfig = {
   collateral: 1000000,
@@ -27,6 +32,11 @@ export const DEFAULT_WATERFALL: WaterfallConfig = {
   reserve: 20000,
   fee: 0.01,
   term: 36,
+  timing: 0,
+  proRata: 0,
+  ocTrigger: 0,
+  icTrigger: 0,
+  diversion: 1,
 };
 export type WaterfallMonth = {
   month: number;
@@ -46,6 +56,10 @@ export type WaterfallMonth = {
   equity: number;
   reserve: number;
   shortfall: number;
+  oc: number | null;
+  ic: number | null;
+  trigger: boolean;
+  reserveDraw: number;
 };
 export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
   if (
@@ -67,6 +81,12 @@ export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
       c.fee,
     ].some((v) => v < 0 || v > 1) ||
     c.reserve < 0 ||
+    c.timing < -1 ||
+    c.timing > 1 ||
+    ![0, 1].includes(c.proRata) ||
+    ![0, 1].includes(c.diversion) ||
+    c.ocTrigger < 0 ||
+    c.icTrigger < 0 ||
     !Object.values(c).every(Number.isFinite)
   )
     throw new Error("Invalid waterfall assumptions.");
@@ -79,7 +99,12 @@ export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
   const recoveryQueue = Array(c.term + c.delay + 1).fill(0) as number[];
   const rows: WaterfallMonth[] = [];
   for (let month = 1; month <= c.term + c.delay; month++) {
-    const defaults = month <= c.term ? collateral * defaultMonthly : 0;
+    const timingWeight = 1 + c.timing * ((2 * (month - 0.5)) / c.term - 1);
+    const monthlyHazard =
+      c.timing === 0
+        ? defaultMonthly
+        : 1 - Math.pow(1 - c.defaultRate, Math.max(0, timingWeight) / 12);
+    const defaults = month <= c.term ? collateral * monthlyHazard : 0;
     collateral -= defaults;
     if (defaults) recoveryQueue[month + c.delay] += defaults * c.recovery;
     const recoveries = recoveryQueue[month] || 0;
@@ -94,6 +119,14 @@ export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
       month <= c.term ? ((collateral + scheduled + prepaid) * c.fee) / 12 : 0;
     const seniorInterestDue = (senior * c.seniorCoupon) / 12,
       mezzInterestDue = (mezz * c.mezzCoupon) / 12;
+    const oc = senior + mezz > 0 ? collateral / (senior + mezz) : null;
+    const ic =
+      seniorInterestDue + mezzInterestDue > 0
+        ? interest / (seniorInterestDue + mezzInterestDue)
+        : null;
+    const trigger =
+      (oc !== null && oc < c.ocTrigger) || (ic !== null && ic < c.icTrigger);
+    const divert = trigger && c.diversion === 1;
     // Reserve covers fee and senior interest shortages; any balance releases at final maturity.
     const draw =
       month === c.term + c.delay
@@ -108,10 +141,24 @@ export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
     };
     const fees = pay(feeDue),
       seniorInterest = pay(seniorInterestDue);
-    const seniorPrincipal = pay(senior);
+    let seniorPrincipal = 0,
+      mezzInterest = 0,
+      mezzPrincipal = 0;
+    if (c.proRata === 1 && !divert) {
+      mezzInterest = pay(mezzInterestDue);
+      const principalCash = Math.min(cash, senior + mezz);
+      const debt = senior + mezz;
+      seniorPrincipal = pay(debt ? (principalCash * senior) / debt : 0);
+      mezzPrincipal = pay(debt ? (principalCash * mezz) / debt : 0);
+    } else {
+      seniorPrincipal = pay(senior);
+      mezzInterest =
+        divert && senior - seniorPrincipal > 0.000001
+          ? 0
+          : pay(mezzInterestDue);
+      mezzPrincipal = senior - seniorPrincipal < 0.000001 ? pay(mezz) : 0;
+    }
     senior = Math.max(0, senior - seniorPrincipal);
-    const mezzInterest = pay(mezzInterestDue);
-    const mezzPrincipal = senior < 0.000001 ? pay(mezz) : 0;
     mezz = Math.max(0, mezz - mezzPrincipal);
     const shortfall =
       feeDue -
@@ -139,7 +186,31 @@ export function simulateWaterfall(c: WaterfallConfig): WaterfallMonth[] {
       equity: Math.max(0, cash),
       reserve,
       shortfall: Math.max(0, shortfall),
+      oc,
+      ic,
+      trigger,
+      reserveDraw: draw,
     });
   }
   return rows;
+}
+
+// Match total net collateral losses over the amortizing schedule to a scenario loss.
+export function calibrateDefaultRate(
+  config: WaterfallConfig,
+  targetLoss: number,
+) {
+  if (targetLoss <= 0 || config.recovery >= 1) return 0;
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 45; i++) {
+    const mid = (lo + hi) / 2;
+    const loss = simulateWaterfall({ ...config, defaultRate: mid }).reduce(
+      (s, r) => s + r.defaults - r.recoveries,
+      0,
+    );
+    if (loss < targetLoss) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
 }

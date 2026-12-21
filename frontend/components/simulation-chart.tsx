@@ -82,8 +82,14 @@ export default function SimulationChart({
     low = 0;
     high = 1;
   } else {
-    low = Math.min(c.initial, ...result.convergence.map((p) => p.mean));
-    high = Math.max(c.initial, ...result.convergence.map((p) => p.mean));
+    low = Math.min(
+      result.expectedMean,
+      ...result.convergence.map((p) => p.mean - 1.96 * p.standardError),
+    );
+    high = Math.max(
+      result.expectedMean,
+      ...result.convergence.map((p) => p.mean + 1.96 * p.standardError),
+    );
     const pad = Math.max(c.initial * 0.01, (high - low) * 0.2);
     low -= pad;
     high += pad;
@@ -317,10 +323,25 @@ export default function SimulationChart({
       });
       line(points, "#a57512", 2.5);
     } else {
+      const upper = result.convergence.map(
+        (p) => [p.paths, p.mean + 1.96 * p.standardError] as [number, number],
+      );
+      const lower = [...result.convergence]
+        .reverse()
+        .map(
+          (p) => [p.paths, p.mean - 1.96 * p.standardError] as [number, number],
+        );
+      ctx.beginPath();
+      [...upper, ...lower].forEach(([a, b], i) =>
+        i ? ctx.lineTo(xx(a), yy(b)) : ctx.moveTo(xx(a), yy(b)),
+      );
+      ctx.closePath();
+      ctx.fillStyle = "#d5ad4650";
+      ctx.fill();
       line(
         [
-          [0, c.initial],
-          [c.paths, c.initial],
+          [0, result.expectedMean],
+          [c.paths, result.expectedMean],
         ],
         "#94a3b8",
         1,

@@ -12,6 +12,12 @@ An independent portfolio research application by **Aditya Kanth Manne**. Explore
 
 ## Interactive Pages workspace
 
+Start with **Launch Credit Stress Test** for the hypothetical $500M mortgage case. The case compares baseline and stressed losses using common random draws, links p99 losses to a calibrated monthly waterfall, and exposes calculation traces. The sidebar links to historical validation, scenarios, model cards, reports and market research.
+
+**Historical credit data** comes from I-Cheng Yeh, *Default of Credit Card Clients* (2009), [UCI DOI](https://doi.org/10.24432/C55S3H), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The bundled extract contains 30,000 records with derived payment and credit-limit features. It excludes identifiers and demographics. The random 60/20/20 borrower split uses seed 42. Predictors cover April–September 2005 and the target is next-month default. Origination dates are unavailable, so out-of-time validation is unavailable. These card records do not calibrate the hypothetical mortgage case.
+
+To reproduce the extract, download the [official UCI archive](https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip), install `xlrd` in a local Python environment, and run `python scripts/build_historical_credit.py /path/to/archive.zip` from the repository root. The extract records the source workbook SHA-256.
+
 The single-page workspace includes a browser-based Monte Carlo studio with seeded GBM paths, playback, seven chart views, path export and saved runs. The credit studio fits a logistic model to synthetic loans and exposes threshold diagnostics. Economic scenarios simulate correlated portfolio losses and can transfer a selected loss percentile to the monthly waterfall.
 
 The workspace also includes a draggable regression sandbox, an alpha signal builder and a chronological OLS/ridge/lasso comparison on loaded prices. Research notes and activity are stored in the current browser. Use **Download entire page** to share a static copy of the current workspace.

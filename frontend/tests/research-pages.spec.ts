@@ -1,5 +1,93 @@
 import { test, expect } from "@playwright/test";
+import { diagnostics, populationStability } from "../lib/historical-credit";
+import {
+  DEFAULT_WATERFALL,
+  simulateWaterfall,
+  calibrateDefaultRate,
+} from "../lib/waterfall-studio";
+import { trancheLoss } from "../lib/credit-case";
+import { gbmExpectedMean } from "../lib/monte-carlo";
 const prefix = process.env.NEXT_PUBLIC_BASE_PATH ?? "/KBRA_Research_Assistant";
+
+test("independent credit and waterfall checks", () => {
+  expect(gbmExpectedMean(100, 0.1, 252)).toBeCloseTo(100 * Math.exp(0.1));
+  const d = diagnostics([
+    { probability: 0.9, target: 1 },
+    { probability: 0.8, target: 0 },
+    { probability: 0.2, target: 1 },
+    { probability: 0.1, target: 0 },
+  ]);
+  expect(d.auc).toBeCloseTo(0.75);
+  expect(d.ks).toBeCloseTo(0.5);
+  expect(populationStability([0.1, 0.2], [0.1, 0.2])).toBeCloseTo(0);
+  expect(trancheLoss(40000000)).toEqual({
+    equity: 25000000,
+    mezz: 15000000,
+    senior: 0,
+  });
+  const config = {
+    ...DEFAULT_WATERFALL,
+    collateral: 500000000,
+    recovery: 0.45,
+  };
+  const rate = calibrateDefaultRate(config, 25000000);
+  const rows = simulateWaterfall({ ...config, defaultRate: rate });
+  expect(rows.reduce((s, r) => s + r.defaults - r.recoveries, 0)).toBeCloseTo(
+    25000000,
+    0,
+  );
+  expect(
+    rows.every(
+      (r) => r.seniorBalance >= 0 && r.mezzBalance >= 0 && r.reserve >= 0,
+    ),
+  ).toBe(true);
+});
+
+test("historical credit diagnosis and mortgage stress case", async ({
+  page,
+}) => {
+  await page.goto(prefix + "/");
+  const historical = page.getByRole("region", {
+    name: "Historical credit validation",
+  });
+  await historical
+    .getByRole("button", { name: "Fit historical model" })
+    .click();
+  await expect(historical.getByText("ROC-AUC")).toBeVisible({ timeout: 30000 });
+  await historical
+    .getByRole("button", { name: "Use validation threshold" })
+    .click();
+  await expect(
+    historical.getByText(/At threshold .* observed defaults/),
+  ).toBeVisible();
+  const study = page.getByRole("region", {
+    name: "Mortgage credit stress case study",
+  });
+  await study
+    .getByRole("button", { name: "Launch Credit Stress Test" })
+    .click();
+  await expect(
+    study.getByRole("button", { name: "Expected loss", exact: true }),
+  ).toBeVisible({ timeout: 30000 });
+  await study
+    .getByRole("button", { name: "Expected loss", exact: true })
+    .click();
+  await expect(
+    study.getByRole("dialog", { name: /Calculation inspection/ }),
+  ).toBeVisible();
+  await study.getByRole("button", { name: "Close inspection" }).click();
+  await study
+    .getByRole("button", { name: "Inspect p99 cash flow waterfall" })
+    .click();
+  await study.getByRole("button", { name: "Add case to report" }).click();
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download research report (PDF)" })
+    .click();
+  expect((await download).suggestedFilename()).toBe(
+    "credit-research-report.pdf",
+  );
+});
 test("static research workspace routes and local report persistence", async ({
   page,
 }) => {

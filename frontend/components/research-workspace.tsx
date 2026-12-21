@@ -31,7 +31,10 @@ import EconomicScenarioStudio from "./economic-scenario-studio";
 import AlphaBuilder from "./alpha-builder";
 import RegressionStudio from "./regression-studio";
 import ModelArena from "./model-arena";
+import HistoricalCreditStudio from "./historical-credit-studio";
+import CreditCaseStudy from "./credit-case-study";
 import { downloadWorkspacePage } from "@/lib/page-export";
+import { downloadResearchReport } from "@/lib/research-report";
 
 const percent = (v: number | null) =>
   v === null ? "—" : (v * 100).toFixed(2) + "%";
@@ -80,6 +83,7 @@ export default function ResearchWorkspace() {
   );
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [reviewed, setReviewed] = useState(false);
   const record = (action: string) =>
     setActivity((a) =>
       [
@@ -96,6 +100,7 @@ export default function ResearchWorkspace() {
       if (["Beginner", "Analyst", "Researcher"].includes(p.mode))
         setMode(p.mode);
       if (p.theme === "dark") setTheme("dark");
+      if (p.reviewed === true) setReviewed(true);
       if (Array.isArray(p.activity)) setActivity(p.activity.slice(0, 100));
     } catch {}
     setPreferencesReady(true);
@@ -106,14 +111,16 @@ export default function ResearchWorkspace() {
       try {
         localStorage.setItem(
           "kbra-workspace-preferences",
-          JSON.stringify({ mode, theme, activity }),
+          JSON.stringify({ mode, theme, activity, reviewed }),
         );
       } catch {}
     }
-  }, [mode, theme, activity, preferencesReady]);
+  }, [mode, theme, activity, reviewed, preferencesReady]);
   const [waterfallStress, setWaterfallStress] = useState<{
     pd: number;
     lgd?: number;
+    balance?: number;
+    targetLoss?: number;
     run: number;
   } | null>(null);
   const raw = usePathname(),
@@ -363,13 +370,7 @@ export default function ResearchWorkspace() {
             <small>Aditya Kanth Manne · Application project</small>
           </span>
         </a>
-        <nav aria-label="Workspace sections">
-          <a href="#data">Data</a>
-          <a href="#models">Models</a>
-          <a href="#quant-engine">Quant engine</a>
-          <a href="#notes">Notes</a>
-          <a href="#timeline">Timeline</a>
-        </nav>
+
         <button
           className="page-download"
           onClick={() => void exportPage()}
@@ -380,6 +381,25 @@ export default function ResearchWorkspace() {
           {exporting ? "Preparing…" : "Download entire page"}
         </button>
       </header>
+      <nav className="workspace-sidebar" aria-label="Research navigation">
+        <strong>Research workspace</strong>
+        {[
+          ["overview", "Overview"],
+          ["data", "Data explorer"],
+          ["historical-credit", "Credit risk"],
+          ["scenarios", "Economic scenarios"],
+          ["simulations", "Simulations"],
+          ["waterfall-studio", "Cash waterfall"],
+          ["validation", "Model validation"],
+          ["notes", "Research report"],
+          ["timeline", "Research history"],
+          ["models", "Market & alpha"],
+        ].map(([id, label]) => (
+          <a key={id} href={"#" + id}>
+            {label}
+          </a>
+        ))}
+      </nav>
       <main className="research-main">
         <div className="research-kicker">INVESTMENT RESEARCH WORKSPACE</div>
         <h1>Credit research workspace</h1>
@@ -445,6 +465,26 @@ export default function ResearchWorkspace() {
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
+        <CreditCaseStudy
+          applyToWaterfall={(pd, lgd, targetLoss) =>
+            setWaterfallStress((s) => ({
+              pd,
+              lgd,
+              targetLoss,
+              balance: 500000000,
+              run: (s?.run || 0) + 1,
+            }))
+          }
+          addNote={(title, body) =>
+            setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+          }
+          onRun={record}
+          launchHistorical={() =>
+            document
+              .getElementById("historical-credit")
+              ?.scrollIntoView({ behavior: "smooth" })
+          }
+        />
         <section id="data" className="workspace-section">
           <h2 className="workspace-heading">01 · Load data</h2>
           {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
@@ -876,13 +916,10 @@ export default function ResearchWorkspace() {
             )}
           </div>
         </section>
-        <section id="quant-engine" className="workspace-section">
-          <h2 className="workspace-heading">03 · Quant engine</h2>
-          <RegressionStudio />
-          <MonteCarloStudio
+        <section id="credit-studios" className="workspace-section">
+          <h2 className="workspace-heading">03 · Credit research</h2>
+          <HistoricalCreditStudio
             onRun={record}
-            symbol={symbol}
-            loadedPrice={prices.at(-1)?.close}
             addNote={(title, body) =>
               setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
             }
@@ -893,6 +930,9 @@ export default function ResearchWorkspace() {
               setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
             }
           />
+        </section>
+        <section id="scenarios" className="workspace-section">
+          <h2 className="workspace-heading">04 · Scenarios and simulations</h2>
           <EconomicScenarioStudio
             onRun={record}
             applyToWaterfall={(pd, lgd) =>
@@ -902,12 +942,32 @@ export default function ResearchWorkspace() {
               setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
             }
           />
+          <div id="simulations">
+            <MonteCarloStudio
+              onRun={record}
+              symbol={symbol}
+              loadedPrice={prices.at(-1)?.close}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+          </div>
           <WaterfallStudio
             stress={waterfallStress}
             addNote={(title, body) =>
               setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
             }
           />
+        </section>
+        <section id="validation" className="workspace-section">
+          <h2 className="workspace-heading">05 · Model validation</h2>
+          <RegressionStudio />
+        </section>
+        <section id="quant-engine" className="workspace-section">
+          <h2 className="workspace-heading">06 · Additional research tools</h2>
           <QuantLab
             symbol={symbol}
             prices={prices}
@@ -997,7 +1057,101 @@ export default function ResearchWorkspace() {
               <button onClick={() => void exportPage()}>
                 <Download size={16} /> Download entire page
               </button>
+              <button
+                onClick={() =>
+                  void downloadResearchReport(title, symbol, notes).catch(() =>
+                    setError("PDF export failed. Try again."),
+                  )
+                }
+              >
+                <Download size={16} /> Download research report (PDF)
+              </button>
             </div>
+          </div>
+        </section>
+        <section id="governance" className="workspace-section">
+          <h2 className="workspace-heading">Research governance</h2>
+          <div className="research-card">
+            <h2>Model cards</h2>
+            {[
+              [
+                "Historical logistic regression",
+                "Educational next-month card default classification",
+                "UCI 2005 card cohort · random 60/20/20 split",
+                "Single cohort, no out-of-time validation",
+                "historical-credit-worker.ts",
+              ],
+              [
+                "Geometric Brownian motion",
+                "Conditional price-path exploration",
+                "User assumptions · seeded simulation",
+                "Constant drift and volatility; no jumps",
+                "monte-carlo-worker.ts",
+              ],
+              [
+                "Portfolio credit simulation",
+                "Illustrative correlated loss stress",
+                "Hypothetical equal exposures · Gaussian factor",
+                "Fixed LGD and approximate conditional binomial defaults",
+                "portfolio-stress-worker.ts",
+              ],
+              [
+                "Cash flow waterfall",
+                "Illustrative payment priority analysis",
+                "User assumptions · monthly schedule",
+                "Simplified amortization and coverage tests",
+                "waterfall-studio.ts",
+              ],
+              [
+                "Alpha signal builder",
+                "Exploratory long/cash strategy testing",
+                "Loaded daily asset and benchmark prices",
+                "Holdout can be overfit; costs are simplified",
+                "alpha-builder.ts",
+              ],
+            ].map(([name, use, data, limit, file]) => (
+              <details className="studio-explanation" key={name}>
+                <summary>{name} · v1</summary>
+                <p>Intended use · {use}</p>
+                <p>Data · {data}</p>
+                <p>Limitations · {limit}</p>
+                <p>
+                  Validation · Educational diagnostics and browser tests.
+                  Independent production validation required.
+                </p>
+                <p>
+                  Reproduce by opening the corresponding studio and using the
+                  recorded inputs and seed where applicable.
+                </p>
+                <a
+                  href={`https://github.com/AdityaKanthManne/KBRA_Research_Assistant/blob/main/frontend/lib/${file}`}
+                >
+                  Method implementation
+                </a>
+              </details>
+            ))}
+            <h2>AI-assisted calculation review</h2>
+            <p>
+              The earlier convergence chart used the starting price as its
+              analytical reference. For nonzero drift, the GBM expectation is S₀
+              × exp(μT). The chart now uses that expression and displays a
+              sampling interval.
+            </p>
+            <p>
+              Verification · Compare the simulated mean with the analytical
+              expectation in the Monte Carlo studio. The interval is approximate
+              and does not guarantee coverage.
+            </p>
+            <a href="#simulations">Inspect Monte Carlo validation</a>
+            <button
+              disabled={reviewed}
+              onClick={() => {
+                setReviewed(true);
+                record("Analyst acknowledged GBM reference correction");
+              }}
+            >
+              {reviewed ? "Review acknowledged" : "Acknowledge review"}
+            </button>
           </div>
         </section>
         <section id="timeline" className="workspace-section">

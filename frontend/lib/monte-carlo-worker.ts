@@ -1,5 +1,6 @@
 import {
   validateSimulation,
+  gbmExpectedMean,
   type SimulationConfig,
   type SimulationResult,
   type ConvergencePoint,
@@ -100,22 +101,27 @@ function run(c: SimulationConfig) {
       sumSquares += terminal[i] * terminal[i];
     }
     completed = limit;
-    convergence.push({ paths: completed, mean: sum / completed });
+    const standardError =
+      c.volatility === 0 || completed < 2
+        ? 0
+        : Math.sqrt(
+            Math.max(
+              0,
+              (sumSquares - (sum * sum) / completed) / (completed - 1),
+            ) / completed,
+          );
+    convergence.push({
+      paths: completed,
+      mean: sum / completed,
+      standardError,
+    });
     self.postMessage({
       type: "progress",
       completed,
       total: c.paths,
       elapsedMs: performance.now() - started,
-      expectedMean: c.initial * Math.exp((c.drift * c.days) / 252),
-      meanStandardError:
-        c.volatility === 0
-          ? 0
-          : Math.sqrt(
-              Math.max(
-                0,
-                (sumSquares - (sum * sum) / c.paths) / (c.paths - 1),
-              ) / c.paths,
-            ),
+      expectedMean: gbmExpectedMean(c.initial, c.drift, c.days),
+      meanStandardError: standardError,
     });
     if (completed < c.paths) {
       setTimeout(processBatch, 0);
@@ -167,13 +173,8 @@ function run(c: SimulationConfig) {
       drawdowns,
       convergence,
       mean: sum / c.paths,
-      expectedMean: c.initial * Math.exp(c.drift * t),
-      meanStandardError: Math.sqrt(
-        Math.max(
-          0,
-          (sumSquares - (sum * sum) / c.paths) / Math.max(1, c.paths - 1),
-        ) / c.paths,
-      ),
+      expectedMean: gbmExpectedMean(c.initial, c.drift, c.days),
+      meanStandardError: standardError,
       median: quantile(0.5),
       p05: quantile(0.05),
       p95: quantile(0.95),
