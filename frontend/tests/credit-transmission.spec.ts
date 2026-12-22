@@ -142,6 +142,15 @@ test("flagship research workflow", async ({ page }) => {
   });
   await page.getByRole("tab", { name: "Data & sources", exact: true }).click();
   await expect(lab.getByText("2,500", { exact: true })).toBeVisible();
+  const balanceCard = lab.locator(".studio-metrics > div").filter({ hasText: "Balance" }).first();
+  await expect(balanceCard).toBeVisible();
+  expect(await balanceCard.evaluate((card) => {
+    const value = card.querySelector("dd")!;
+    const range = document.createRange();
+    range.selectNodeContents(value);
+    const bounds = card.getBoundingClientRect();
+    return Array.from(range.getClientRects()).every((rect) => rect.right <= bounds.right && rect.left >= bounds.left);
+  })).toBe(true);
   await page
     .getByRole("tab", { name: "Model evaluation", exact: true })
     .click();
