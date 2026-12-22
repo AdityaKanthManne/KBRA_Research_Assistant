@@ -401,7 +401,7 @@ export default function QuantLab({
         ) : (
           <p>
             Load investment and benchmark prices on the dashboard with at least
-            31 matching dates. <a href="#data">Go to data</a>
+            31 matching dates. <a href="#security-data">Go to data</a>
           </p>
         )}
       </section>

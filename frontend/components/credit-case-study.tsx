@@ -450,9 +450,7 @@ export default function CreditCaseStudy({
                   ? Math.min(1, s.p99 / (CASE_BALANCE * s.lgd))
                   : 0;
                 applyToWaterfall(realized, s.lgd, s.p99);
-                document
-                  .getElementById("waterfall-studio")
-                  ?.scrollIntoView({ behavior: "smooth" });
+                window.location.hash = "scenarios";
               }}
             >
               Inspect p99 cash flow waterfall

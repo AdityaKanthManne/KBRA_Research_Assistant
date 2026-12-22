@@ -2,6 +2,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Chart from "./chart";
 import {
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Database,
+  Layers3,
+  Waves,
+  ShieldCheck,
+  FileText,
+} from "lucide-react";
+import {
   DataExplorer,
   DealExplorer,
   Metric,
@@ -102,6 +112,58 @@ type ReverseResult = {
 const defaultScenario = () => ({ ...SCENARIOS.Severe });
 const metrics = (m: ReturnType<typeof modelDiagnostics>) =>
   `${pct(m.accuracy)} accuracy · ${pct(m.recall)} recall`;
+function TransmissionGraphic() {
+  return (
+    <div className="transmission-graphic" aria-hidden="true">
+      <div className="graphic-caption">
+        <span className="graphic-dot" /> Transmission framework
+      </div>
+      <svg viewBox="0 0 440 215" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="transmission-area" x1="0" x2="0" y1="0" y2="1">
+            <stop stopColor="#75b9ff" stopOpacity=".35" />
+            <stop offset="1" stopColor="#75b9ff" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="transmission-line">
+            <stop stopColor="#75b9ff" />
+            <stop offset="1" stopColor="#b9f1f4" />
+          </linearGradient>
+        </defs>
+        {[25, 65, 105, 145, 185].map((y) => (
+          <path key={y} d={`M10 ${y} H430`} stroke="#b8d7ff" opacity=".12" />
+        ))}
+        {[25, 85, 145, 205, 265, 325, 385].map((x) => (
+          <path key={x} d={`M${x} 12 V196`} stroke="#b8d7ff" opacity=".09" />
+        ))}
+        <path
+          d="M10 180 C65 180 71 160 104 132 S153 45 196 50 S250 129 286 151 S371 177 430 180 V196 H10Z"
+          fill="url(#transmission-area)"
+        />
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <path
+            key={i}
+            d={`M10 180 C${65 + i * 2} 180 ${71 + i * 4} ${160 + i * 2} ${104 + i * 7} ${132 - i * 5} S${153 + i * 7} ${45 + i * 3} ${196 + i * 7} ${50 + i * 4} S${250 + i * 7} ${129 + i * 2} ${286 + i * 5} 151 S371 177 430 180`}
+            stroke="url(#transmission-line)"
+            strokeWidth={i === 0 ? 2.5 : 1.1}
+            opacity={i === 0 ? 1 : 0.38}
+            fill="none"
+          />
+        ))}
+        <path
+          d="M316 16 V196"
+          stroke="#a3ddff"
+          strokeDasharray="4 5"
+          opacity=".7"
+        />
+        <circle cx="316" cy="165" r="4" fill="#b9f1f4" />
+      </svg>
+      <div className="graphic-foot">
+        <span>Portfolio loss distribution</span>
+        <span>Illustrative</span>
+      </div>
+    </div>
+  );
+}
 export default function MortgageResearchLab({
   tab,
   setTab,
@@ -723,6 +785,14 @@ export default function MortgageResearchLab({
       "Standard deviation of simulated portfolio losses, using N as the denominator.",
     "Senior attachment": `Senior principal first absorbs loss above ${usd(seniorAttachment(deal.tranches))}, the sum of subordinate principal. This excludes excess spread and reserve protection.`,
   };
+  const inspectorDialog = useRef<HTMLDialogElement>(null);
+  const presentationDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (trace) inspectorDialog.current?.showModal();
+  }, [trace]);
+  useEffect(() => {
+    if (presentation) presentationDialog.current?.showModal();
+  }, [presentation]);
   const reportReady = !!(trained && run && model);
   return (
     <section
@@ -730,44 +800,74 @@ export default function MortgageResearchLab({
       className="research-card mortgage-lab"
       aria-label="Mortgage research laboratory"
     >
-      <div className="studio-heading">
-        <div>
-          <div className="research-kicker">FLAGSHIP QUANTITATIVE RESEARCH</div>
-          <h2>{REPORT_TITLE}</h2>
-          <p>
-            How do changes in macroeconomic conditions affect borrower default
-            probabilities, portfolio credit losses and structured finance
-            resilience?
-          </p>
+      {tab === "Overview" ? (
+        <div className="research-hero">
+          <div className="hero-content">
+            <div className="hero-eyebrow">
+              <span /> FLAGSHIP QUANTITATIVE RESEARCH
+            </div>
+            <h1>
+              Mortgage credit
+              <br />
+              <em>research</em>
+            </h1>
+            <p>
+              Explore how economic shocks move through borrower risk, portfolio
+              losses and structured finance.
+            </p>
+            <div className="hero-actions">
+              <button
+                className="hero-launch"
+                disabled={training}
+                onClick={() => startTraining()}
+                onPointerMove={(e) => {
+                  if (
+                    e.pointerType !== "mouse" ||
+                    window.matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                  )
+                    return;
+                  const r = e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.style.setProperty(
+                    "--mx",
+                    `${(e.clientX - r.left - r.width / 2) * 0.07}px`,
+                  );
+                  e.currentTarget.style.setProperty(
+                    "--my",
+                    `${(e.clientY - r.top - r.height / 2) * 0.1}px`,
+                  );
+                }}
+                onPointerLeave={(e) => {
+                  e.currentTarget.style.removeProperty("--mx");
+                  e.currentTarget.style.removeProperty("--my");
+                }}
+              >
+                {training
+                  ? "Fitting research models…"
+                  : trained
+                    ? "Refit research models"
+                    : "Launch mortgage research"}{" "}
+                <ArrowRight size={17} />
+              </button>
+              <button
+                className="hero-secondary"
+                onClick={() => setTab("Research")}
+              >
+                Review methodology <ArrowUpRight size={16} />
+              </button>
+            </div>
+          </div>
+          <TransmissionGraphic />
         </div>
-        <button
-          className="studio-primary"
-          disabled={training}
-          onClick={() => startTraining()}
-        >
-          {training
-            ? "Fitting research models…"
-            : trained
-              ? "Refit research models"
-              : "Launch mortgage research"}
-        </button>
-      </div>
-      <div
-        className="lab-tabs"
-        role="tablist"
-        aria-label="Mortgage research modules"
-      >
-        {LAB_TABS.map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      ) : (
+        <div className="lab-page-heading">
+          <div className="hero-eyebrow">
+            <span /> MORTGAGE RESEARCH LAB
+          </div>
+          <h1>{tab}</h1>
+          <p>{REPORT_TITLE}</p>
+        </div>
+      )}
       {(training || simulating) && (
         <div className="studio-monitor" role="status">
           <strong>{training ? stage : "Simulating correlated defaults"}</strong>
@@ -797,18 +897,77 @@ export default function MortgageResearchLab({
         </p>
       )}
       {tab === "Overview" && (
-        <div className="lab-stack">
-          <p>
-            Independent quantitative research by Aditya Kanth Manne. The default
-            portfolio contains 2,500 hypothetical fixed-rate mortgages totaling
-            $500M.
-          </p>
-          {run && (
+        <div className="overview-content">
+          <div className="overview-section-heading">
+            <div>
+              <div className="section-eyebrow">RESEARCH WORKFLOW</div>
+              <h2>Explore the laboratory</h2>
+            </div>
+            <span className="session-badge">
+              <i /> {trained ? "Session ready" : "Ready to launch"}
+            </span>
+          </div>
+          <div className="workflow-grid">
+            {(
+              [
+                [
+                  "Data",
+                  "Inspect the hypothetical mortgage portfolio and source records.",
+                  Database,
+                ],
+                [
+                  "Modeling",
+                  "Compare credit models and review threshold decisions.",
+                  BarChart3,
+                ],
+                [
+                  "Simulation",
+                  "Explore scenario losses across simulated outcomes.",
+                  Waves,
+                ],
+                [
+                  "Structured finance",
+                  "Trace payment priorities and tranche exposure.",
+                  Layers3,
+                ],
+                [
+                  "Validation",
+                  "Check model behavior and independent diagnostics.",
+                  ShieldCheck,
+                ],
+                [
+                  "Reports",
+                  "Export findings with assumptions and limitations.",
+                  FileText,
+                ],
+              ] as const
+            ).map(([name, description, Icon]) => (
+              <button
+                key={name}
+                className="workflow-card"
+                onClick={() => setTab(name)}
+              >
+                <span className="workflow-icon">
+                  <Icon size={21} strokeWidth={1.8} />
+                </span>
+                <ArrowUpRight className="workflow-arrow" size={17} />
+                <strong>{name}</strong>
+                <small>{description}</small>
+              </button>
+            ))}
+          </div>
+          {run && trained && (
             <>
-              <dl className="studio-metrics">
+              <div className="overview-section-heading">
+                <div>
+                  <div className="section-eyebrow">ACTIVE SESSION</div>
+                  <h2>Research results</h2>
+                </div>
+              </div>
+              <dl className="studio-metrics overview-metrics">
                 <Metric
                   label="Portfolio balance"
-                  value={usd(trained!.quality.balance)}
+                  value={usd(trained.quality.balance)}
                 />
                 <Metric
                   label="Stress expected loss"
@@ -834,19 +993,10 @@ export default function MortgageResearchLab({
               />
             </>
           )}
-          <div className="studio-actions">
-            <button onClick={() => setTab("Research")}>
-              Review methodology
-            </button>
-            <button onClick={() => setTab("Simulation")}>
-              Explore scenarios
-            </button>
-            <button onClick={() => setTab("Reports")}>Research report</button>
-          </div>
-          <p className="studio-warning">
-            Mortgage observations and macro transmission coefficients are
-            synthetic assumptions. The separate UCI card benchmark does not
-            validate mortgage defaults.
+          <p className="research-disclaimer">
+            <ShieldCheck size={17} /> Mortgage observations and macro
+            transmission coefficients are synthetic assumptions. The separate
+            UCI card benchmark does not validate mortgage defaults.
           </p>
         </div>
       )}
@@ -1778,9 +1928,13 @@ export default function MortgageResearchLab({
         </div>
       )}
       {trace && (
-        <aside
+        <dialog
+          ref={inspectorDialog}
           className="studio-panel trace-drawer"
-          role="dialog"
+          onCancel={() => setTrace(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTrace(null);
+          }}
           aria-label="Calculation inspector"
         >
           <button onClick={() => setTrace(null)}>Close inspector</button>
@@ -1789,13 +1943,13 @@ export default function MortgageResearchLab({
           <a href="https://github.com/AdityaKanthManne/KBRA_Research_Assistant/blob/main/frontend/lib/credit-transmission.ts">
             Calculation source
           </a>
-        </aside>
+        </dialog>
       )}
       {presentation && (
-        <div
+        <dialog
+          ref={presentationDialog}
           className="presentation-overlay"
-          role="dialog"
-          aria-modal="true"
+          onCancel={onExitPresentation}
           aria-label="Mortgage research presentation"
         >
           <div className="presentation-inner">
@@ -1836,7 +1990,7 @@ export default function MortgageResearchLab({
               <button onClick={onExitPresentation}>Exit presentation</button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </section>
   );

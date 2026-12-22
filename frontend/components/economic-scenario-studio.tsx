@@ -221,9 +221,7 @@ export default function EconomicScenarioStudio({
                 onClick={() => {
                   applyToWaterfall(stress.pd);
                   setApplied(true);
-                  document
-                    .getElementById("waterfall-studio")
-                    ?.scrollIntoView({ behavior: "smooth" });
+                  window.location.hash = "scenarios";
                 }}
               >
                 Apply PD to waterfall
@@ -340,9 +338,7 @@ export default function EconomicScenarioStudio({
                         )
                       ];
                     applyToWaterfall(loss / (10000 * ead * lgd), lgd);
-                    document
-                      .getElementById("waterfall-studio")
-                      ?.scrollIntoView({ behavior: "smooth" });
+                    window.location.hash = "scenarios";
                   }}
                 >
                   Apply selected loss scenario to waterfall
