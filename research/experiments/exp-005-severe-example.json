@@ -1,0 +1,113 @@
+{
+  "id": "acdbb7a1-cafa-4d84-bd9f-d4bc245dd73f",
+  "name": "Economic recession transmission",
+  "question": "How do macroeconomic conditions affect mortgage default and tranche losses?",
+  "hypothesis": "Stress may increase loss dispersion and expected loss.",
+  "dataVersion": "synthetic-mortgage-v1",
+  "modelVersion": "credit-transmission-v1",
+  "config": {
+    "balance": 500000000,
+    "count": 2500,
+    "seed": 42,
+    "rate": 0.065,
+    "remaining": 240,
+    "pd": 0.03,
+    "recovery": 0.6,
+    "lag": 6,
+    "prepay": 0.08
+  },
+  "options": {
+    "penalty": 1,
+    "depth": 4,
+    "trees": 25,
+    "seed": 42
+  },
+  "scenario": {
+    "name": "Severe recession",
+    "unemployment": 9,
+    "gdp": -3,
+    "housing": -20,
+    "rates": 250,
+    "recovery": 0.4,
+    "rho": 0.3,
+    "recoverySpread": 0,
+    "lag": 6,
+    "prepay": 0.08
+  },
+  "model": "Logistic",
+  "paths": 10000,
+  "seed": 42,
+  "mode": "stress",
+  "executedAt": "2026-12-22T00:43:35.800Z",
+  "runtimeMs": 395.40000009536743,
+  "results": {
+    "baseMean": 6028952.110883998,
+    "stressMean": 50304765.93993484,
+    "baseP99": 24619150.504000008,
+    "stressP99": 161320015.36200017
+  },
+  "validation": [
+    {
+      "name": "Portfolio reconciliation",
+      "status": "Pass",
+      "evidence": "Duplicates 0; invalid 0; reconciles true."
+    },
+    {
+      "name": "Expected loss convergence",
+      "status": "Pass",
+      "evidence": "Absolute difference 428486.30 USD; 1.23 Monte Carlo standard errors."
+    },
+    {
+      "name": "Tranche allocation boundary",
+      "status": "Pass",
+      "evidence": "Allocated mean loss exceeds portfolio mean by 0.00 USD."
+    },
+    {
+      "name": "Extreme percentile support",
+      "status": "Warning",
+      "evidence": "10.0 expected draws beyond p99.9; 100 is the reporting heuristic."
+    }
+  ],
+  "notes": "",
+  "conclusion": "",
+  "deal": {
+    "tranches": [
+      {
+        "name": "Senior A",
+        "principal": 350000000,
+        "coupon": 0.045
+      },
+      {
+        "name": "Mezzanine B",
+        "principal": 75000000,
+        "coupon": 0.065
+      },
+      {
+        "name": "Junior C",
+        "principal": 50000000,
+        "coupon": 0.09
+      },
+      {
+        "name": "Equity",
+        "principal": 25000000,
+        "coupon": 0
+      }
+    ],
+    "reserve": 10000000,
+    "fee": 0.005,
+    "oc": 1.05,
+    "ic": 1.1,
+    "lag": 6,
+    "prepay": 0.08,
+    "divert": true,
+    "proRata": false
+  },
+  "decision": {
+    "threshold": 0.5,
+    "fnCost": 5,
+    "fpCost": 1,
+    "capacity": 500
+  },
+  "responses": {},
+  "limitations": "Synthetic mortgages; assumed macro transmission; Gaussian dependence and simplified cash flows."
+}

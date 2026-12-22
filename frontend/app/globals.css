@@ -2985,3 +2985,7 @@ pre {
 .mortgage-lab .studio-metrics dd button { font-size:inherit; padding:0; border:0; background:transparent; color:var(--ink); }
 .mortgage-lab .lab-stack > h2 { font-size:22px; }
 .mortgage-lab .table-scroll { overflow-x:auto; }
+.mortgage-simulation-chart:fullscreen {
+  background:var(--card); color:var(--ink); padding:24px; overflow:auto;
+}
+.mortgage-simulation-chart:fullscreen > div { height:75vh!important; }

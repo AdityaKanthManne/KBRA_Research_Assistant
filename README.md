@@ -10,6 +10,18 @@ An independent portfolio research application by **Aditya Kanth Manne**. Explore
 
 > Independent portfolio research prototype. No affiliation with or endorsement by KBRA is implied. Demonstration companies, financials, prices, and loans are synthetic. This application does not issue credit ratings or establish real-world investment or credit performance.
 
+## Flagship mortgage research lab
+
+**Economic Stress Transmission in Residential Mortgage Portfolios** is an independent quantitative research case by Aditya Kanth Manne. Launch the case from Overview, then navigate Data, Modeling, Simulation, Structured finance, Validation, Experiments and Reports. Presentation, Analyst and Researcher modes share the same session.
+
+The lab fits logistic, probit, decision-tree, random-forest, gradient-boosting and exponential-survival models on a synthetic cohort or a locally imported mortgage CSV. It supports assumed macro shocks, correlated default simulation, monthly cash flows, reverse stress searches and downloadable PDF, CSV and JSON results. Public BLS and FHFA observations can populate two scenario inputs. They do not estimate the transmission coefficients.
+
+The case is hypothetical. The separate UCI card benchmark has a different target and cannot validate mortgage defaults. The project has no KBRA affiliation and produces no official ratings.
+
+[Methodology](docs/research_methodology.md) · [Mathematics](docs/mathematical_models.md) · [Data dictionary](docs/data_dictionary.md) · [Validation](docs/model_validation.md) · [Benchmarks](docs/performance_benchmarks.md) · [Interview walkthrough](docs/interview_walkthrough.md)
+
+![Mortgage research overview](docs/screenshots/mortgage-overview.png)
+
 ## Interactive Pages workspace
 
 Start with **Launch Credit Stress Test** for the hypothetical $500M mortgage case. The case compares baseline and stressed losses using common random draws, links p99 losses to a calibrated monthly waterfall, and exposes calculation traces. The sidebar links to historical validation, scenarios, model cards, reports and market research.
@@ -22,7 +34,7 @@ The single-page workspace includes a browser-based Monte Carlo studio with seede
 
 The workspace also includes a draggable regression sandbox, an alpha signal builder and a chronological OLS/ridge/lasso comparison on loaded prices. Research notes and activity are stored in the current browser. Use **Download entire page** to share a static copy of the current workspace.
 
-The economic sensitivities and portfolio assumptions are illustrative. The model arena currently covers linear models. It does not implement random forests, gradient boosting, ARIMA or GARCH.
+The economic sensitivities and portfolio assumptions are illustrative. The mortgage lab includes logistic, probit, tree, forest, gradient-boosting and survival models. The survival model assumes a constant hazard over the 12-month horizon.
 
 ## What works
 
@@ -173,7 +185,7 @@ Python dependency versions used for verification are recorded in `requirements.l
 
 ## Scope and remaining work
 
-This is the first portfolio release, covering the core research loop. Synthetic validation demonstrates implementation behavior. Real-data validation, walk-forward stability, licensed loan ingestion, persistent normalized provider observations, and production authentication/job controls remain outstanding. Alpha factor research/backtesting, structured-finance waterfalls, gradient boosting and optional AI commentary are future releases. They are not presented as working features.
+This is the first portfolio release, covering the core research loop. Synthetic validation demonstrates implementation behavior. Real-data validation, walk-forward stability, licensed loan ingestion, persistent normalized provider observations, and production authentication/job controls remain outstanding. Production-grade empirical validation, detailed legal waterfall terms and optional external AI commentary remain future work. The current waterfall and model reviewer are hypothetical and rule based respectively.
 
 KBRA context is attributed to its [official overview](https://www.kbra.com/company/overview), [published values](https://www.kbra.com/company/corporate-social-responsibility), and [2027 internship posting](https://job-boards.greenhouse.io/krollbondratingagency/jobs/8974231002), reviewed December 15, 2026. The application uses an original identity and a plain linked KBRA name.
 

@@ -33,8 +33,13 @@ export type ReverseRequest = {
 self.onmessage = (e: MessageEvent<ReverseRequest>) => {
   try {
     const { variable, target, loans, base, scenario, deal, seed } = e.data;
-    if (variable === "Portfolio loss" && (target === "Reserve depleted" || target === "Interest coverage breach"))
-      throw new Error("Portfolio loss has no defined monthly timing. Select a monthly risk driver for this target.");
+    if (
+      variable === "Portfolio loss" &&
+      (target === "Reserve depleted" || target === "Interest coverage breach")
+    )
+      throw new Error(
+        "Portfolio loss has no defined monthly timing. Select a monthly risk driver for this target.",
+      );
     const balance = loans.reduce((s, l) => s + l.current_balance, 0);
     const ranges: Record<ReverseVariable, [number, number]> = {
       "Default odds": [0, 8],
@@ -88,9 +93,16 @@ self.onmessage = (e: MessageEvent<ReverseRequest>) => {
       if (rows) {
         const unpaid = rows[rows.length - 1].balances;
         if (target === "Senior first loss") return unpaid[0];
-        if (target === "Junior first loss") return unpaid[Math.max(0, unpaid.length - 1)];
-        const netDefaults = rows.reduce((s,r)=>s+r.defaults-r.recoveries,0);
-        return Math.min(d.tranches[d.tranches.length-1].principal, Math.max(0, netDefaults));
+        if (target === "Junior first loss")
+          return unpaid[Math.max(0, unpaid.length - 1)];
+        const netDefaults = rows.reduce(
+          (s, r) => s + r.defaults - r.recoveries,
+          0,
+        );
+        return Math.min(
+          d.tranches[d.tranches.length - 1].principal,
+          Math.max(0, netDefaults),
+        );
       }
       const a = allocateLoss(loss, d.tranches);
       return target === "Senior first loss"
@@ -133,6 +145,33 @@ self.onmessage = (e: MessageEvent<ReverseRequest>) => {
     }
     self.postMessage({
       type: "complete",
+      variable,
+      target,
+      starting:
+        variable === "Default odds"
+          ? 0
+          : variable === "Recovery"
+            ? scenario.recovery
+            : variable === "Correlation"
+              ? scenario.rho
+              : variable === "Prepayment"
+                ? deal.prepay
+                : variable === "Recovery lag"
+                  ? deal.lag
+                  : null,
+      distance:
+        found == null || variable === "Portfolio loss"
+          ? null
+          : found.x -
+            (variable === "Default odds"
+              ? 0
+              : variable === "Recovery"
+                ? scenario.recovery
+                : variable === "Correlation"
+                  ? scenario.rho
+                  : variable === "Prepayment"
+                    ? deal.prepay
+                    : deal.lag),
       value: found?.x ?? null,
       outcome: found?.y ?? null,
       method,

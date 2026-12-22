@@ -186,6 +186,18 @@ export function simulateCredit(
   input: SimulationInput,
   onProgress?: (done: number) => void,
 ): { base: LossSummary; stress: LossSummary } {
+  const iterator = creditSimulationSteps(input);
+  let step = iterator.next();
+  while (!step.done) {
+    onProgress?.(step.value);
+    step = iterator.next();
+  }
+  onProgress?.(input.paths);
+  return step.value;
+}
+export function* creditSimulationSteps(
+  input: SimulationInput,
+): Generator<number, { base: LossSummary; stress: LossSummary }, void> {
   const { loans, base, stress, scenario, paths, seed } = input;
   if (
     !loans.length ||
@@ -268,7 +280,7 @@ export function simulateCredit(
       if (s < 5) ss.samples.push(v);
       if (!ss.worst || t > ss.worst.loss) ss.worst = v;
     }
-    if (s % 250 === 0) onProgress?.(s + 1);
+    if ((s + 1) % 250 === 0) yield s + 1;
   }
   const summarize = (
     losses: Float64Array,
@@ -279,10 +291,26 @@ export function simulateCredit(
     const mean = losses.reduce((s, v) => s + v, 0) / paths;
     let running = 0;
     const convergence: { count: number; mean: number }[] = [];
-    const marks = new Set([10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, paths]);
-    for (let i=0;i<paths;i++) {
+    const marks = new Set([
+      10,
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2500,
+      5000,
+      10000,
+      25000,
+      50000,
+      100000,
+      paths,
+    ]);
+    for (let i = 0; i < paths; i++) {
       running += losses[i];
-      if (marks.has(i+1)) convergence.push({count:i+1,mean:running/(i+1)});
+      if (marks.has(i + 1))
+        convergence.push({ count: i + 1, mean: running / (i + 1) });
     }
     const std = Math.sqrt(
       losses.reduce((s, v) => s + (v - mean) ** 2, 0) / paths,
@@ -321,7 +349,6 @@ export function simulateCredit(
       convergence,
     };
   };
-  onProgress?.(paths);
   return {
     base: summarize(bl, base, 0.6, bs),
     stress: summarize(sl, stress, scenario.recovery, ss),

@@ -8,7 +8,12 @@ import {
 import { diagnostics } from "./historical-credit";
 
 export type ModelName =
-  "Logistic" | "Decision tree" | "Random forest" | "Probit";
+  | "Logistic"
+  | "Decision tree"
+  | "Random forest"
+  | "Probit"
+  | "Gradient boosting"
+  | "Exponential survival";
 export type Prediction = {
   id: string;
   target: number;
@@ -87,7 +92,7 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
   let beta = Array(6).fill(0) as number[],
     iterations = 0,
     converged = false,
-    information:number[][]=[];
+    information: number[][] = [];
   for (iterations = 1; iterations <= 100; iterations++) {
     const g = beta.map((v, j) => (j ? penalty * v : 0));
     const h = beta.map((_, j) =>
@@ -110,7 +115,7 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
     }
     const step = solve(h, g),
       factor = Math.max(1, ...step.map((v) => Math.abs(v) / 1.5));
-    information=h;
+    information = h;
     beta = beta.map((v, j) => v - step[j] / factor);
     if (Math.max(...step.map(Math.abs)) < 1e-7) {
       converged = true;
@@ -129,7 +134,17 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
   return {
     predict,
     coefficients: beta,
-    standardErrors:beta.map((_,j)=>Math.sqrt(Math.max(0,solve(information,beta.map((_,k)=>+(j===k)))[j]))),
+    standardErrors: beta.map((_, j) =>
+      Math.sqrt(
+        Math.max(
+          0,
+          solve(
+            information,
+            beta.map((_, k) => +(j === k)),
+          )[j],
+        ),
+      ),
+    ),
     means,
     scales,
     iterations,
@@ -216,6 +231,192 @@ function fitTree(
   };
   return { predict, nodes };
 }
+// Newton boosting with shallow regression trees on Bernoulli log loss.
+function fitSurvival(train: MortgageLoan[], penalty: number) {
+  const raw = train.map(loanFeatures);
+  const means = FEATURES.map((_, j) => avg(raw.map((r) => r[j])));
+  const scales = means.map(
+    (m, j) => Math.sqrt(avg(raw.map((r) => (r[j] - m) ** 2))) || 1,
+  );
+  const x = raw.map((r) => [1, ...r.map((v, j) => (v - means[j]) / scales[j])]);
+  // Right censor nondefaults at 12 months. Event exposure is measured in months.
+  const exposure = train.map((l) =>
+    l.default_flag && l.default_date
+      ? Math.max(
+          1 / 30.4375,
+          Math.min(
+            12,
+            (Date.parse(l.default_date) - Date.parse(l.observation_date)) /
+              86400000 /
+              30.4375,
+          ),
+        )
+      : 12,
+  );
+  const events = train.reduce((s, l) => s + l.default_flag, 0);
+  let beta = [
+    Math.log((events + 0.5) / (exposure.reduce((a, b) => a + b, 0) + 1)),
+    0,
+    0,
+    0,
+    0,
+    0,
+  ];
+  let information: number[][] = [],
+    iterations = 0,
+    converged = false;
+  for (iterations = 1; iterations <= 100; iterations++) {
+    const g = beta.map((v, j) => (j ? penalty * v : 0));
+    const h = beta.map((_, j) =>
+      beta.map((_, k) => (j === k && j > 0 ? penalty : 0)),
+    );
+    x.forEach((r, i) => {
+      const z = r.reduce((s, v, j) => s + v * beta[j], 0);
+      const mu = exposure[i] * Math.exp(Math.min(20, z));
+      for (let j = 0; j < 6; j++) {
+        g[j] += (mu - train[i].default_flag) * r[j];
+        for (let k = 0; k < 6; k++) h[j][k] += mu * r[j] * r[k];
+      }
+    });
+    const step = solve(h, g),
+      factor = Math.max(1, ...step.map((v) => Math.abs(v) / 1.5));
+    information = h;
+    beta = beta.map((v, j) => v - step[j] / factor);
+    if (Math.max(...step.map(Math.abs)) < 1e-7) {
+      converged = true;
+      break;
+    }
+  }
+  return {
+    coefficients: beta,
+    means,
+    scales,
+    iterations,
+    converged,
+    standardErrors: beta.map((_, j) =>
+      Math.sqrt(
+        Math.max(
+          0,
+          solve(
+            information,
+            beta.map((_, k) => +(j === k)),
+          )[j],
+        ),
+      ),
+    ),
+    predict: (l: MortgageLoan) => {
+      const z =
+        beta[0] +
+        loanFeatures(l).reduce(
+          (s, v, j) => s + (beta[j + 1] * (v - means[j])) / scales[j],
+          0,
+        );
+      return -Math.expm1(-12 * Math.exp(Math.min(20, z)));
+    },
+  };
+}
+function fitBoosting(train: MortgageLoan[], importance: number[]) {
+  const initial = Math.log(
+    (train.reduce((s, l) => s + l.default_flag, 0) + 0.5) /
+      (train.length - train.reduce((s, l) => s + l.default_flag, 0) + 0.5),
+  );
+  const scores = new Float64Array(train.length).fill(initial);
+  type Node = {
+    value: number;
+    feature?: number;
+    cut?: number;
+    left?: Node;
+    right?: Node;
+  };
+  const trees: Node[] = [];
+  let nodes = 0;
+  for (let iteration = 0; iteration < 40; iteration++) {
+    const probabilities = Array.from(scores, sigmoid);
+    const residual = train.map((l, i) => l.default_flag - probabilities[i]);
+    const build = (indices: number[], depth: number): Node => {
+      nodes++;
+      const sum = indices.reduce((s, i) => s + residual[i], 0);
+      const variance = indices.reduce(
+        (s, i) => s + probabilities[i] * (1 - probabilities[i]),
+        0,
+      );
+      const value = Math.max(-2, Math.min(2, sum / Math.max(1, variance)));
+      if (depth === 2 || indices.length < 160) return { value };
+      let best = 0,
+        feature = -1,
+        cut = 0;
+      const parent = (sum * sum) / indices.length;
+      for (let f = 0; f < FEATURES.length; f++) {
+        const sorted = [...indices].sort(
+          (a, b) => train[a][FEATURES[f]] - train[b][FEATURES[f]],
+        );
+        let left = 0;
+        for (let j = 0; j < sorted.length - 1; j++) {
+          left += residual[sorted[j]];
+          if (
+            j < 39 ||
+            sorted.length - j - 1 < 40 ||
+            j % Math.max(1, Math.floor(sorted.length / 12)) !== 0
+          )
+            continue;
+          const a = train[sorted[j]][FEATURES[f]],
+            b = train[sorted[j + 1]][FEATURES[f]];
+          if (a === b) continue;
+          const gain =
+            (left * left) / (j + 1) +
+            (sum - left) ** 2 / (sorted.length - j - 1) -
+            parent;
+          if (gain > best) {
+            best = gain;
+            feature = f;
+            cut = (a + b) / 2;
+          }
+        }
+      }
+      if (feature < 0) return { value };
+      importance[feature] += best;
+      return {
+        value,
+        feature,
+        cut,
+        left: build(
+          indices.filter((i) => train[i][FEATURES[feature]] <= cut),
+          depth + 1,
+        ),
+        right: build(
+          indices.filter((i) => train[i][FEATURES[feature]] > cut),
+          depth + 1,
+        ),
+      };
+    };
+    const tree = build(
+      train.map((_, i) => i),
+      0,
+    );
+    const predict = (l: MortgageLoan) => {
+      let n = tree;
+      while (n.feature !== undefined)
+        n = l[FEATURES[n.feature]] <= n.cut! ? n.left! : n.right!;
+      return n.value;
+    };
+    train.forEach((l, i) => {
+      scores[i] += 0.1 * predict(l);
+    });
+    trees.push(tree);
+  }
+  return {
+    nodes,
+    predict: (l: MortgageLoan) => {
+      let score = initial;
+      for (let n of trees) {
+        while (n.feature !== undefined)
+          n = l[FEATURES[n.feature]] <= n.cut! ? n.left! : n.right!;
+        score += 0.1 * n.value;
+      }
+      return sigmoid(score);
+    },
+  };
+}
 export function fitMortgageModels(
   train: MortgageLoan[],
   validation: MortgageLoan[],
@@ -242,6 +443,8 @@ export function fitMortgageModels(
     "Decision tree",
     "Random forest",
     "Probit",
+    "Gradient boosting",
+    "Exponential survival",
   ] as const) {
     onStage?.("Training " + name);
     const start = performance.now(),
@@ -257,7 +460,20 @@ export function fitMortgageModels(
       importance = fit.importance;
       extra = {
         coefficients: fit.coefficients,
-        standardErrors:fit.standardErrors,
+        standardErrors: fit.standardErrors,
+        means: fit.means,
+        scales: fit.scales,
+        iterations: fit.iterations,
+        converged: fit.converged,
+      };
+    } else if (name === "Exponential survival") {
+      const fit = fitSurvival(train, o.penalty);
+      predict = fit.predict;
+      complexity = 6;
+      importance = fit.coefficients.slice(1).map(Math.abs);
+      extra = {
+        coefficients: fit.coefficients,
+        standardErrors: fit.standardErrors,
         means: fit.means,
         scales: fit.scales,
         iterations: fit.iterations,
@@ -267,6 +483,10 @@ export function fitMortgageModels(
       const tree = fitTree(train, o.depth, rng, false, importance);
       predict = tree.predict;
       complexity = tree.nodes;
+    } else if (name === "Gradient boosting") {
+      const fit = fitBoosting(train, importance);
+      predict = fit.predict;
+      complexity = fit.nodes;
     } else {
       const trees = Array.from({ length: o.trees }, () => {
         const sample = Array.from(
@@ -355,12 +575,16 @@ export function chooseThreshold(
   let best = { threshold: 1.000001, cost: Infinity, workload: 0 };
   for (let i = 0; i <= 100; i++) {
     const threshold = i / 100;
-    let fn=0,fp=0,workload=0;
-    for(const r of rows){
-      if(r.probability>=threshold){workload++;if(!r.target)fp++;}
-      else if(r.target)fn++;
+    let fn = 0,
+      fp = 0,
+      workload = 0;
+    for (const r of rows) {
+      if (r.probability >= threshold) {
+        workload++;
+        if (!r.target) fp++;
+      } else if (r.target) fn++;
     }
-    const cost=fnCost*fn+fpCost*fp;
+    const cost = fnCost * fn + fpCost * fp;
     if (workload <= capacity && cost < best.cost)
       best = { threshold, cost, workload };
   }

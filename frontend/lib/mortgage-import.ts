@@ -95,11 +95,12 @@ export function parseMortgageCsv(text: string): MortgageLoan[] {
       !date(l.outcome_end) ||
       l.origination_date > l.observation_date ||
       l.outcome_end <= l.observation_date ||
-      Date.parse(l.outcome_end) < (() => {
-        const d = new Date(l.observation_date + "T00:00:00Z");
-        d.setUTCFullYear(d.getUTCFullYear()+1);
-        return d.getTime();
-      })() ||
+      Date.parse(l.outcome_end) <
+        (() => {
+          const d = new Date(l.observation_date + "T00:00:00Z");
+          d.setUTCFullYear(d.getUTCFullYear() + 1);
+          return d.getTime();
+        })() ||
       [...numeric].some((k) => !Number.isFinite(obj[k])) ||
       l.current_balance <= 0 ||
       l.property_value <= 0 ||
@@ -112,13 +113,15 @@ export function parseMortgageCsv(text: string): MortgageLoan[] {
       ![0, 1].includes(l.prepayment_flag) ||
       (l.default_flag && l.prepayment_flag) ||
       (l.default_flag &&
-        (!date(l.default_date) || l.default_date! <= l.observation_date ||
+        (!date(l.default_date) ||
+          l.default_date! <= l.observation_date ||
           l.default_date! > l.outcome_end ||
-          Date.parse(l.default_date!) > (() => {
-            const d=new Date(l.observation_date+"T00:00:00Z");
-            d.setUTCFullYear(d.getUTCFullYear()+1);
-            return d.getTime();
-          })()))
+          Date.parse(l.default_date!) >
+            (() => {
+              const d = new Date(l.observation_date + "T00:00:00Z");
+              d.setUTCFullYear(d.getUTCFullYear() + 1);
+              return d.getTime();
+            })()))
     )
       throw new Error("Invalid or duplicate loan at CSV row " + (i + 2));
     ids.add(l.loan_id);

@@ -41,6 +41,9 @@ jobs:
           python scripts/refresh_public_catalog.py
       - name: Refresh public economic snapshots
         run: python scripts/refresh_macro.py
+      - name: Refresh BLS and FHFA research context
+        continue-on-error: true
+        run: python scripts/refresh_public_macro_context.py
       - name: Build browser-only application
         run: npm run build:pages
         working-directory: frontend

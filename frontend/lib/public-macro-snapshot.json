@@ -1,0 +1,15 @@
+{
+  "retrievedAt": "2026-12-22T00:28:42.220860+00:00",
+  "unemployment": {
+    "value": 4.0,
+    "period": "2026-11",
+    "source": "https://api.bls.gov/publicAPI/v1/timeseries/data/LNS14000000",
+    "name": "BLS civilian unemployment rate, seasonally adjusted"
+  },
+  "housing": {
+    "value": 2.927,
+    "period": "2026 Q3",
+    "source": "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_us_and_census.csv",
+    "name": "FHFA US all-transactions HPI, year-over-year change"
+  }
+}

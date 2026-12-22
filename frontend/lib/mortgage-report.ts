@@ -13,10 +13,29 @@ import {
 } from "./structured-deal";
 import { hypotheses, reviewResearch } from "./credit-review";
 import type { TrainedSession, RunResult } from "./research-session";
+import type { ValidationResult } from "./validation-worker";
+type ReportContext = {
+  threshold: number;
+  fnCost: number;
+  fpCost: number;
+  capacity: number;
+  checks: ValidationResult[] | null;
+  reverse: {
+    value: number | null;
+    outcome: number | null;
+    method: string;
+    monotonic: boolean;
+    basis: string;
+  } | null;
+};
 export const REPORT_TITLE =
   "Economic Stress Transmission in Residential Mortgage Portfolios";
 const money = (v: number) =>
   "$" + v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+const fields = (obj: object) =>
+  Object.entries(obj)
+    .map(([k, v]) => k + ": " + String(v))
+    .join(" | ");
 export function reportSections(
   t: TrainedSession,
   r: RunResult,
@@ -24,9 +43,19 @@ export function reportSections(
   deal: DealConfig,
   rows: DealMonth[] | null,
   notes: string,
+  context?: ReportContext,
 ) {
   const d = modelDiagnostics(m.test),
-    hyp = hypotheses(t, r, m, 5, 1, t.split.validation);
+    hyp = hypotheses(
+      t,
+      r,
+      m,
+      context?.fnCost ?? 5,
+      context?.fpCost ?? 1,
+      context?.capacity ?? t.split.validation,
+      deal,
+      context?.checks ?? null,
+    );
   const summary = (s: LossSummary) =>
     `Mean ${money(s.mean)}; expected ${money(s.expected)}; p99 ${money(s.p99)}; ES99 ${money(s.es99)}.`;
   return [
@@ -48,7 +77,7 @@ export function reportSections(
       "Dataset description",
       `${DATA_VERSION}; ${t.quality.count} synthetic loans; balance ${money(t.quality.balance)}. Training ${t.split.train}, validation ${t.split.validation}, test ${t.split.test}. Training source: ${t.source?.name || "Independent synthetic cohort"}.`,
     ],
-    ["Data quality assessment", JSON.stringify(t.quality)],
+    ["Data quality assessment", fields(t.quality)],
     [
       "Feature engineering",
       `Predictors: ${FEATURES.join(", ")}. Scaling fitted on training data only. Outcome fields are excluded.`,
@@ -72,7 +101,7 @@ export function reportSections(
     ],
     [
       "Macroeconomic stress scenarios",
-      `${r.scenario.name}: ${JSON.stringify(r.scenario)}. Assumed log-odds shift ${macroShift(r.scenario).toFixed(4)}. Mode: ${r.mode}.`,
+      `${r.scenario.name}: ${fields(r.scenario)}. Assumed log-odds shift ${macroShift(r.scenario).toFixed(4)}. Mode: ${r.mode}.`,
     ],
     [
       "Monte Carlo simulation",
@@ -92,30 +121,41 @@ export function reportSections(
     ],
     [
       "Reverse stress testing",
-      "See the reverse stress result in the active workspace if executed. Static senior attachment is the sum of subordinate principal.",
+      context?.reverse
+        ? JSON.stringify(context.reverse)
+        : "Reverse stress search not run. Static senior attachment is the sum of subordinate principal.",
     ],
     [
       "Sensitivity analysis",
-      `Scenario assumptions: ${JSON.stringify(r.scenario)}. Correlation baseline 0.15; stress ${r.scenario.rho}.`,
+      `Scenario assumptions: ${fields(r.scenario)}. Correlation baseline 0.15; stress ${r.scenario.rho}.`,
     ],
     [
       "Model validation",
-      reviewResearch(t, r, m, 0.5, rows)
+      reviewResearch(t, r, m, context?.threshold ?? 0.5, rows)
         .map((f) => `${f.severity}: ${f.name}. ${f.evidence}`)
-        .join("\n"),
+        .join("\n") +
+        (context?.checks
+          ? "\n" +
+            context.checks
+              .map((c) => c.id + " " + c.status + " " + c.evidence)
+              .join("\n")
+          : ""),
     ],
     [
       "Research limitations",
       "Synthetic mortgage outcomes and assumed macro coefficients. One-factor Gaussian dependence. Fixed or bounded uniform recovery. Historical card data are a separate benchmark. Results do not establish real-world accuracy.",
     ],
-    ["Conclusions", notes || "No analyst conclusion recorded."],
+    [
+      "Analyst notes and conclusions",
+      notes.trim() || "No analyst conclusion recorded.",
+    ],
     [
       "Reproduction instructions",
       `Data ${DATA_VERSION}; model ${MODEL_VERSION}; executed ${r.executedAt}. Load the saved JSON configuration and rerun. Imported data must be supplied again with its matching hash.`,
     ],
     [
       "Technical appendix",
-      `Model options ${JSON.stringify(t.options)}. Portfolio ${JSON.stringify(t.config)}. Deal ${JSON.stringify(deal)}. Static p99 tranche losses: ${allocateLoss(
+      `Model options: ${fields(t.options)}\nPortfolio: ${fields(t.config)}\nDeal: ${fields({ reserve: deal.reserve, fee: deal.fee, oc: deal.oc, ic: deal.ic, lag: deal.lag, prepay: deal.prepay, divert: deal.divert, proRata: deal.proRata })}\nTranches: ${deal.tranches.map((t) => t.name + " " + money(t.principal) + " coupon " + (100 * t.coupon).toFixed(2) + "%").join("; ")}\nStatic p99 tranche losses: ${allocateLoss(
         r.stress.p99,
         deal.tranches,
       )
@@ -131,12 +171,20 @@ export async function downloadMortgageReport(
   deal: DealConfig,
   rows: DealMonth[] | null,
   notes: string,
+  context?: ReportContext,
 ) {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF();
   let y = 25;
   const clean = (s: string) =>
-    s.replace(/[–—]/g, "-").replace(/[^\x20-\x7E\n]/g, "");
+    s
+      .replace(/[–—]/g, "-")
+      .replace(/β/g, "beta")
+      .replace(/Σ/g, "sum")
+      .replace(/±/g, "+/-")
+      .replace(/·/g, " | ")
+      .replace(/→/g, " to ")
+      .replace(/[^\x20-\x7E\n]/g, "");
   const write = (s: string, size: number, bold = false) => {
     const font = () => {
       pdf.setFont("helvetica", bold ? "bold" : "normal");
@@ -161,7 +209,57 @@ export async function downloadMortgageReport(
     "Prepared by Aditya Kanth Manne | Independent Quantitative Research Project",
     11,
   );
-  for (const [title, body] of reportSections(t, r, m, deal, rows, notes)) {
+  write("Portfolio loss quantiles", 13, true);
+  const left = 28,
+    top = y + 4,
+    width = 150,
+    height = 42;
+  const ceiling = Math.max(1, r.base.p999, r.stress.p999);
+  pdf.setDrawColor(170, 175, 185);
+  pdf.line(left, top, left, top + height);
+  pdf.line(left, top + height, left + width, top + height);
+  pdf.setFontSize(8);
+  pdf.text("0", left - 3, top + height + 4);
+  pdf.text("100%", left + width - 8, top + height + 4);
+  pdf.text("$" + (ceiling / 1e6).toFixed(0) + "M", left, top - 2);
+  for (const [summary, color] of [
+    [r.base, [0, 102, 204]],
+    [r.stress, [198, 40, 40]],
+  ] as const) {
+    pdf.setDrawColor(color[0], color[1], color[2]);
+    for (let i = 1; i <= 100; i++) {
+      const a =
+        summary.losses[
+          Math.floor(((summary.losses.length - 1) * (i - 1)) / 100)
+        ];
+      const b =
+        summary.losses[Math.floor(((summary.losses.length - 1) * i) / 100)];
+      pdf.line(
+        left + (width * (i - 1)) / 100,
+        top + height * (1 - Math.min(a, ceiling) / ceiling),
+        left + (width * i) / 100,
+        top + height * (1 - Math.min(b, ceiling) / ceiling),
+      );
+    }
+  }
+  y = top + height + 10;
+  write(
+    "Blue: baseline. Red: comparison. Values above the 99.9th percentile are clipped.",
+    9,
+  );
+  for (const [title, body] of reportSections(
+    t,
+    r,
+    m,
+    deal,
+    rows,
+    notes,
+    context,
+  )) {
+    if (title === "Technical appendix") {
+      pdf.addPage();
+      y = 22;
+    }
     write(title, 13, true);
     write(body, 10);
   }

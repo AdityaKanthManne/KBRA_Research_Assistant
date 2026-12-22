@@ -90,22 +90,45 @@ export function DataExplorer({
   }, [loans, feature]);
   const correlations = useMemo(() => {
     const keys = [...FEATURES, "default_flag"] as const;
-    const means = keys.map(k=>loans.reduce((s,l)=>s+l[k],0)/Math.max(1,loans.length));
-    return keys.map((a,i)=>keys.map((b,j)=>{
-      let xy=0,xx=0,yy=0;
-      for(const l of loans){const x=l[a]-means[i],y=l[b]-means[j];xy+=x*y;xx+=x*x;yy+=y*y;}
-      return xx && yy ? xy/Math.sqrt(xx*yy) : 0;
-    }));
+    const means = keys.map(
+      (k) => loans.reduce((s, l) => s + l[k], 0) / Math.max(1, loans.length),
+    );
+    return keys.map((a, i) =>
+      keys.map((b, j) => {
+        let xy = 0,
+          xx = 0,
+          yy = 0;
+        for (const l of loans) {
+          const x = l[a] - means[i],
+            y = l[b] - means[j];
+          xy += x * y;
+          xx += x * x;
+          yy += y * y;
+        }
+        return xx && yy ? xy / Math.sqrt(xx * yy) : 0;
+      }),
+    );
   }, [loans]);
-  const segments = useMemo(()=>{
-    const groups: Record<string,{n:number;events:number}> = {};
-    for(const l of loans){
-      const k=feature==="origination period"?l.origination_date.slice(0,4):
-        l.loan_to_value<70?"LTV <70%":l.loan_to_value<90?"LTV 70–89%":"LTV ≥90%";
-      const g=groups[k]||{n:0,events:0};g.n++;g.events+=l.default_flag;groups[k]=g;
+  const segments = useMemo(() => {
+    const groups: Record<string, { n: number; events: number }> = {};
+    for (const l of loans) {
+      const k =
+        feature === "origination period"
+          ? l.origination_date.slice(0, 4)
+          : l.loan_to_value < 70
+            ? "LTV <70%"
+            : l.loan_to_value < 90
+              ? "LTV 70–89%"
+              : "LTV ≥90%";
+      const g = groups[k] || { n: 0, events: 0 };
+      g.n++;
+      g.events += l.default_flag;
+      groups[k] = g;
     }
-    return Object.entries(groups).sort(([a],[b])=>a.localeCompare(b)).map(([group,g])=>({group,"Default rate":g.events/g.n}));
-  },[loans,feature]);
+    return Object.entries(groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([group, g]) => ({ group, "Default rate": g.events / g.n }));
+  }, [loans, feature]);
   return (
     <div className="lab-stack">
       <h2>Data quality and lineage</h2>
@@ -152,13 +175,24 @@ export function DataExplorer({
               value={feature}
               onChange={(e) => setFeature(e.target.value)}
             >
-              {[...numeric, "geographic_region", "default by LTV", "origination period"].map((k) => (
+              {[
+                ...numeric,
+                "geographic_region",
+                "default by LTV",
+                "origination period",
+              ].map((k) => (
                 <option key={k}>{k}</option>
               ))}
             </select>
           </label>
           {feature === "origination period" || feature === "default by LTV" ? (
-            <Chart kind="bar" x="group" lines={["Default rate"]} data={segments} percent />
+            <Chart
+              kind="bar"
+              x="group"
+              lines={["Default rate"]}
+              data={segments}
+              percent
+            />
           ) : feature === "geographic_region" ? (
             <Chart
               kind="bar"
@@ -176,10 +210,35 @@ export function DataExplorer({
           )}
           <details className="studio-explanation">
             <summary>Correlation heatmap</summary>
-            <table><thead><tr><th>Feature</th>{[...FEATURES,"default_flag"].map(k=><th key={k}>{k}</th>)}</tr></thead>
-              <tbody>{correlations.map((row,i)=><tr key={i}><th>{[...FEATURES,"default_flag"][i]}</th>
-                {row.map((v,j)=><td key={j} style={{background:v<0?"#0066cc":"#167447",color:"white",opacity:0.45+0.55*Math.abs(v)}}>{v.toFixed(2)}</td>)}
-              </tr>)}</tbody></table>
+            <table>
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  {[...FEATURES, "default_flag"].map((k) => (
+                    <th key={k}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {correlations.map((row, i) => (
+                  <tr key={i}>
+                    <th>{[...FEATURES, "default_flag"][i]}</th>
+                    {row.map((v, j) => (
+                      <td
+                        key={j}
+                        style={{
+                          background: v < 0 ? "#0066cc" : "#167447",
+                          color: "white",
+                          opacity: 0.45 + 0.55 * Math.abs(v),
+                        }}
+                      >
+                        {v.toFixed(2)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </details>
           <div className="table-scroll">
             <table>
@@ -516,9 +575,11 @@ export function ModelExplorer({
         <details className="studio-explanation">
           <summary>Model equation and coefficients</summary>
           <p>
-            {model.name === "Probit"
-              ? "P(default) = Φ(β₀ + Σ βⱼ zⱼ)"
-              : "P(default) = σ(β₀ + Σ βⱼ zⱼ)"}{" "}
+            {model.name === "Exponential survival"
+              ? "P(default by 12 months) = 1 − exp(−12 exp(β₀ + Σ βⱼ zⱼ))"
+              : model.name === "Probit"
+                ? "P(default) = Φ(β₀ + Σ βⱼ zⱼ)"
+                : "P(default) = σ(β₀ + Σ βⱼ zⱼ)"}{" "}
             · z = (x − training mean) / training SD.
           </p>
           <table>
@@ -537,9 +598,11 @@ export function ModelExplorer({
                 <tr key={i}>
                   <td>{i ? FEATURES[i - 1] : "Intercept"}</td>
                   <td>{v.toFixed(4)}</td>
-                  <td>{model.standardErrors?.[i] != null
-                    ? `[${(v - 1.96 * model.standardErrors[i]).toFixed(3)}, ${(v + 1.96 * model.standardErrors[i]).toFixed(3)}]`
-                    : "—"}</td>
+                  <td>
+                    {model.standardErrors?.[i] != null
+                      ? `[${(v - 1.96 * model.standardErrors[i]).toFixed(3)}, ${(v + 1.96 * model.standardErrors[i]).toFixed(3)}]`
+                      : "—"}
+                  </td>
                   <td>
                     {model.name === "Logistic" && i
                       ? Math.exp(v).toFixed(3)
@@ -732,8 +795,18 @@ export function DealExplorer({
             {deal.tranches.map((t, i) => (
               <tr key={i}>
                 <td>
-                  <input aria-label={"Tranche name " + (i + 1)} value={t.name}
-                    onChange={e => setDeal({...deal, tranches:deal.tranches.map((x,j)=>j===i?{...x,name:e.target.value}:x)})} />
+                  <input
+                    aria-label={"Tranche name " + (i + 1)}
+                    value={t.name}
+                    onChange={(e) =>
+                      setDeal({
+                        ...deal,
+                        tranches: deal.tranches.map((x, j) =>
+                          j === i ? { ...x, name: e.target.value } : x,
+                        ),
+                      })
+                    }
+                  />
                 </td>
                 <td>
                   <input
@@ -761,11 +834,18 @@ export function DealExplorer({
                 </td>
                 <td>
                   {i > 0 && i < deal.tranches.length - 1 && (
-                    <button onClick={() => {
-                      const tranches = [...deal.tranches];
-                      [tranches[i-1], tranches[i]] = [tranches[i], tranches[i-1]];
-                      setDeal({...deal, tranches});
-                    }}>Move up</button>
+                    <button
+                      onClick={() => {
+                        const tranches = [...deal.tranches];
+                        [tranches[i - 1], tranches[i]] = [
+                          tranches[i],
+                          tranches[i - 1],
+                        ];
+                        setDeal({ ...deal, tranches });
+                      }}
+                    >
+                      Move up
+                    </button>
                   )}
                   {i > 0 && i < deal.tranches.length - 1 && (
                     <button

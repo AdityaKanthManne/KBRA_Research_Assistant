@@ -63,7 +63,12 @@ export type ExperimentRecord = {
   conclusion: string;
   source?: { name: string; sha256: string; imported: boolean };
   deal?: DealConfig;
-  decision?: { threshold: number; fnCost: number; fpCost: number; capacity: number };
+  decision?: {
+    threshold: number;
+    fnCost: number;
+    fpCost: number;
+    capacity: number;
+  };
   responses?: Record<string, string>;
 };
 export const EXPERIMENTS = [
@@ -129,9 +134,14 @@ export function readExperiment(raw: unknown): ExperimentRecord {
     !r.config ||
     !r.options ||
     !r.scenario ||
-    !["Logistic", "Decision tree", "Random forest", "Probit"].includes(
-      r.model,
-    ) ||
+    ![
+      "Logistic",
+      "Decision tree",
+      "Random forest",
+      "Probit",
+      "Gradient boosting",
+      "Exponential survival",
+    ].includes(r.model) ||
     ![100, 1000, 10000, 50000, 100000].includes(r.paths) ||
     !Number.isInteger(r.seed) ||
     !["stress", "correlation"].includes(r.mode) ||

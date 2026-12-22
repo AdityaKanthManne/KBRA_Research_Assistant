@@ -115,22 +115,49 @@ export function hypotheses(
       ? modelDiagnostics(model.test, best.threshold, fnCost, fpCost)
       : null;
   const coefficientEvidence = (i: number) => {
-    const v = coeff?.[i], se = l?.standardErrors?.[i];
-    return v == null ? "" : `β = ${v.toFixed(3)}${se == null ? "" : ` · approximate 95% interval [${(v-1.96*se).toFixed(3)}, ${(v+1.96*se).toFixed(3)}]`}`;
+    const v = coeff?.[i],
+      se = l?.standardErrors?.[i];
+    return v == null
+      ? ""
+      : `β = ${v.toFixed(3)}${se == null ? "" : ` · approximate 95% interval [${(v - 1.96 * se).toFixed(3)}, ${(v + 1.96 * se).toFixed(3)}]`}`;
   };
-  const fixedExposure = t && r
-    ? t.portfolio.reduce((s, loan, i) => s + loan.current_balance * r.probabilities[i], 0)
-    : null;
+  const fixedExposure =
+    t && r
+      ? t.portfolio.reduce(
+          (s, loan, i) => s + loan.current_balance * r.probabilities[i],
+          0,
+        )
+      : null;
   const attachment = seniorAttachment(deal.tranches);
-  const nonlinear = t?.models.filter(m => m.name === "Decision tree" || m.name === "Random forest")
-    .sort((a,b) => modelDiagnostics(a.validation).logLoss - modelDiagnostics(b.validation).logLoss)[0];
-  const logistic = t?.models.find(m => m.name === "Logistic");
-  const differences = nonlinear && logistic ? nonlinear.test.map((p,i) => {
-    const loss = (q: number) => -p.target*Math.log(Math.max(1e-12,q))-(1-p.target)*Math.log(Math.max(1e-12,1-q));
-    return loss(p.probability)-loss(logistic.test[i].probability);
-  }) : [];
-  const delta = differences.reduce((a,b)=>a+b,0)/Math.max(1,differences.length);
-  const deltaSE = Math.sqrt(differences.reduce((a,b)=>a+(b-delta)**2,0)/Math.max(1,differences.length-1)/Math.max(1,differences.length));
+  const nonlinear = t?.models
+    .filter(
+      (m) =>
+        m.name === "Decision tree" ||
+        m.name === "Random forest" ||
+        m.name === "Gradient boosting",
+    )
+    .sort(
+      (a, b) =>
+        modelDiagnostics(a.validation).logLoss -
+        modelDiagnostics(b.validation).logLoss,
+    )[0];
+  const logistic = t?.models.find((m) => m.name === "Logistic");
+  const differences =
+    nonlinear && logistic
+      ? nonlinear.test.map((p, i) => {
+          const loss = (q: number) =>
+            -p.target * Math.log(Math.max(1e-12, q)) -
+            (1 - p.target) * Math.log(Math.max(1e-12, 1 - q));
+          return loss(p.probability) - loss(logistic.test[i].probability);
+        })
+      : [];
+  const delta =
+    differences.reduce((a, b) => a + b, 0) / Math.max(1, differences.length);
+  const deltaSE = Math.sqrt(
+    differences.reduce((a, b) => a + (b - delta) ** 2, 0) /
+      Math.max(1, differences.length - 1) /
+      Math.max(1, differences.length),
+  );
   const entries = [
     [
       "H01",
@@ -174,7 +201,7 @@ export function hypotheses(
       "Lower recovery increases expected loss.",
       "Hold default probabilities and exposure fixed in EL = Σ EAD × PD × (1 − recovery).",
       fixedExposure != null && r
-        ? `At fixed baseline PD, EL is ${(fixedExposure*(1-r.scenario.recovery)).toFixed(0)} USD at current recovery and ${(fixedExposure*(1-Math.max(0,r.scenario.recovery-0.1))).toFixed(0)} USD at 10 pp lower recovery.`
+        ? `At fixed baseline PD, EL is ${(fixedExposure * (1 - r.scenario.recovery)).toFixed(0)} USD at current recovery and ${(fixedExposure * (1 - Math.max(0, r.scenario.recovery - 0.1))).toFixed(0)} USD at 10 pp lower recovery.`
         : "",
       fixedExposure != null && fixedExposure > 0,
     ],
@@ -182,15 +209,15 @@ export function hypotheses(
       "H07",
       "Delayed recoveries increase liquidity pressure.",
       "Compare monthly cash flows with different recovery lags.",
-      checks?.find(c=>c.id==="015")?.evidence || "",
-      !!checks?.find(c=>c.id==="015" && c.status==="Pass"),
+      checks?.find((c) => c.id === "015")?.evidence || "",
+      !!checks?.find((c) => c.id === "015" && c.status === "Pass"),
     ],
     [
       "H08",
       "Nonlinear models may improve prediction over logistic regression.",
       "Compare test log loss after validation selection.",
       nonlinear && logistic
-        ? `Validation-selected ${nonlinear.name}: test log-loss difference versus logistic ${delta.toFixed(4)} ± ${(1.96*deltaSE).toFixed(4)} (paired approximate 95% interval).`
+        ? `Validation-selected ${nonlinear.name}: test log-loss difference versus logistic ${delta.toFixed(4)} ± ${(1.96 * deltaSE).toFixed(4)} (paired approximate 95% interval).`
         : "",
       delta < 0,
     ],
@@ -208,7 +235,7 @@ export function hypotheses(
       "Subordinate capital protects senior principal.",
       "Reverse-sequential static principal allocation.",
       t
-        ? `Senior attachment ${attachment.toFixed(0)} USD. Senior loss just below/above attachment ${allocateLoss(Math.max(0,attachment-1),deal.tranches)[0].loss.toFixed(2)} / ${allocateLoss(attachment+1,deal.tranches)[0].loss.toFixed(2)} USD.`
+        ? `Senior attachment ${attachment.toFixed(0)} USD. Senior loss just below/above attachment ${allocateLoss(Math.max(0, attachment - 1), deal.tranches)[0].loss.toFixed(2)} / ${allocateLoss(attachment + 1, deal.tranches)[0].loss.toFixed(2)} USD.`
         : "",
       !!t,
     ],

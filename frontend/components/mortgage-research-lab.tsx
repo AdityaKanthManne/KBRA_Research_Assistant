@@ -61,6 +61,8 @@ import type {
   ReverseVariable,
 } from "@/lib/reverse-stress-worker";
 import type { ValidationResult } from "@/lib/validation-worker";
+import publicMacro from "@/lib/public-macro-snapshot.json";
+import { thresholdMetrics, type CreditFit } from "@/lib/credit-studio";
 
 export type LabTab =
   | "Overview"
@@ -86,6 +88,10 @@ export const LAB_TABS: LabTab[] = [
   "Reviewer",
 ];
 type ReverseResult = {
+  variable: ReverseVariable;
+  target: ReverseTarget;
+  starting: number | null;
+  distance: number | null;
   value: number | null;
   outcome: number | null;
   method: string;
@@ -121,9 +127,11 @@ export default function MortgageResearchLab({
     [run, setRun] = useState<RunResult | null>(null);
   const [stage, setStage] = useState(""),
     [error, setError] = useState(""),
-    [progress, setProgress] = useState(0);
+    [progress, setProgress] = useState(0),
+    [elapsed, setElapsed] = useState(0);
   const [training, setTraining] = useState(false),
     [simulating, setSimulating] = useState(false),
+    [simulationPaused, setSimulationPaused] = useState(false),
     [simulationEnabled, setSimulationEnabled] = useState(true),
     [simulationRevision, setSimulationRevision] = useState(0);
   const [imported, setImported] = useState<MortgageLoan[] | null>(null);
@@ -144,8 +152,11 @@ export default function MortgageResearchLab({
     [validating, setValidating] = useState(false),
     [lossThreshold, setLossThreshold] = useState(50000000);
   const validationWorker = useRef<Worker | null>(null);
+  const projectionWorker = useRef<Worker | null>(null);
+  const reverseWorker = useRef<Worker | null>(null);
   const [records, setRecords] = useState<ExperimentRecord[]>([]),
     [recordReady, setRecordReady] = useState(false);
+  const [compareIds, setCompareIds] = useState<[string, string]>(["", ""]);
   const [experimentName, setExperimentName] = useState(EXPERIMENTS[4][1]),
     [notes, setNotes] = useState(""),
     [conclusion, setConclusion] = useState("");
@@ -176,18 +187,29 @@ export default function MortgageResearchLab({
   };
   useEffect(() => {
     if (validationWorker.current) {
-      validationWorker.current.terminate();
+      stop(validationWorker.current);
       validationWorker.current = null;
     }
     setChecks(null);
     setValidating(false);
   }, [trained, run, rows, imported]);
+  useEffect(() => {
+    if (projectionWorker.current) stop(projectionWorker.current);
+    if (reverseWorker.current) stop(reverseWorker.current);
+    projectionWorker.current = null;
+    reverseWorker.current = null;
+    setProjecting(false);
+    setSearching(false);
+    setReverse(null);
+  }, [run, deal, reverseVar, reverseTarget]);
   const validate = () => {
     if (!trained || !run) return;
     if (validationWorker.current) stop(validationWorker.current);
     setValidating(true);
     setChecks(null);
-    const w = addWorker(new Worker(new URL("../lib/validation-worker.ts", import.meta.url)));
+    const w = addWorker(
+      new Worker(new URL("../lib/validation-worker.ts", import.meta.url)),
+    );
     validationWorker.current = w;
     w.onmessage = (e: MessageEvent) => {
       if (e.data.type === "complete") setChecks(e.data.checks);
@@ -204,6 +226,7 @@ export default function MortgageResearchLab({
     w.postMessage({ session: trained, run, rows, imported });
   };
   const trainingWorker = useRef<Worker | null>(null);
+  const simulationWorker = useRef<Worker | null>(null);
   useEffect(() => () => workers.current.forEach((w) => w.terminate()), []);
   useEffect(() => {
     try {
@@ -286,14 +309,16 @@ export default function MortgageResearchLab({
         setStage("Model fitting complete");
         stop(w);
         trainingWorker.current = null;
-        setDeal(restoredDeal || {
-          ...DEFAULT_DEAL,
-          tranches: DEFAULT_DEAL.tranches.map((t) => ({
-            ...t,
-            principal: (t.principal / 500000000) * c.balance,
-          })),
-          reserve: c.balance * 0.02,
-        });
+        setDeal(
+          restoredDeal || {
+            ...DEFAULT_DEAL,
+            tranches: DEFAULT_DEAL.tranches.map((t) => ({
+              ...t,
+              principal: (t.principal / 500000000) * c.balance,
+            })),
+            reserve: c.balance * 0.02,
+          },
+        );
         onRun("Mortgage models fitted");
       }
       if (m.type === "error") {
@@ -323,7 +348,9 @@ export default function MortgageResearchLab({
     setRows(null);
     setReverse(null);
     setSimulating(true);
+    setSimulationPaused(false);
     setProgress(0);
+    setElapsed(0);
     const timer = setTimeout(() => {
       try {
         if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
@@ -347,9 +374,13 @@ export default function MortgageResearchLab({
             new URL("../lib/credit-simulation-worker.ts", import.meta.url),
           ),
         );
+        simulationWorker.current = w;
         w.onmessage = (e: MessageEvent) => {
           if (!active) return;
-          if (e.data.type === "progress") setProgress(e.data.done);
+          if (e.data.type === "progress") {
+            setProgress(e.data.done);
+            setElapsed(performance.now() - started);
+          }
           if (e.data.type === "complete") {
             setDeal((d) => ({
               ...d,
@@ -371,6 +402,8 @@ export default function MortgageResearchLab({
               mode,
             });
             setSimulating(false);
+            setSimulationPaused(false);
+            simulationWorker.current = null;
             setProgress(paths);
             stop(w);
             onRun("Mortgage simulation completed · " + paths + " draws");
@@ -401,12 +434,23 @@ export default function MortgageResearchLab({
     }, 350);
     return () => {
       active = false;
+      simulationWorker.current = null;
       clearTimeout(timer);
       stop(w);
     };
     // onRun is a notification callback and does not affect the calculation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trained, model, scenario, paths, seed, mode, training, simulationEnabled, simulationRevision]);
+  }, [
+    trained,
+    model,
+    scenario,
+    paths,
+    seed,
+    mode,
+    training,
+    simulationEnabled,
+    simulationRevision,
+  ]);
   const loadFile = async (f: File) => {
     try {
       if (f.size > 30000000) throw new Error("CSV exceeds 30 MB.");
@@ -438,21 +482,25 @@ export default function MortgageResearchLab({
     const w = addWorker(
       new Worker(new URL("../lib/deal-projection-worker.ts", import.meta.url)),
     );
+    projectionWorker.current = w;
     w.onmessage = (e: MessageEvent) => {
       if (e.data.type === "complete") {
         setRows(e.data.rows);
         setProjecting(false);
+        projectionWorker.current = null;
         stop(w);
         onRun("Mortgage cash flow projection completed");
       } else if (e.data.type === "error") {
         setError(e.data.error);
         setProjecting(false);
+        projectionWorker.current = null;
         stop(w);
       }
     };
     w.onerror = () => {
       setError("Projection failed.");
       setProjecting(false);
+      projectionWorker.current = null;
       stop(w);
     };
     w.postMessage({
@@ -470,21 +518,25 @@ export default function MortgageResearchLab({
     const w = addWorker(
       new Worker(new URL("../lib/reverse-stress-worker.ts", import.meta.url)),
     );
+    reverseWorker.current = w;
     w.onmessage = (e: MessageEvent) => {
       if (e.data.type === "complete") {
         setReverse(e.data);
         setSearching(false);
+        reverseWorker.current = null;
         stop(w);
         onRun("Reverse stress search completed");
       } else if (e.data.type === "error") {
         setError(e.data.error);
         setSearching(false);
+        reverseWorker.current = null;
         stop(w);
       }
     };
     w.onerror = () => {
       setError("Reverse search failed.");
       setSearching(false);
+      reverseWorker.current = null;
       stop(w);
     };
     w.postMessage({
@@ -500,7 +552,9 @@ export default function MortgageResearchLab({
   const save = () => {
     if (!trained || !run) return;
     const r = serializeRun(trained, run, experimentName, notes, conclusion, {
-      deal, decision: { threshold, fnCost, fpCost, capacity }, responses,
+      deal,
+      decision: { threshold, fnCost, fpCost, capacity },
+      responses,
     });
     setRecords((a) => [r, ...a].slice(0, 30));
     onRun("Saved mortgage experiment " + r.name);
@@ -555,7 +609,8 @@ export default function MortgageResearchLab({
     [trained, run, model, threshold, rows],
   );
   const hyp = useMemo(
-    () => hypotheses(trained, run, model, fnCost, fpCost, capacity, deal, checks),
+    () =>
+      hypotheses(trained, run, model, fnCost, fpCost, capacity, deal, checks),
     [trained, run, model, fnCost, fpCost, capacity, deal, checks],
   );
   const comparison = useMemo(
@@ -571,17 +626,46 @@ export default function MortgageResearchLab({
   );
   const simulationPlot = useMemo(() => {
     if (!run) return [];
-    if (simulationView === "Convergence") return run.stress.convergence.map(p=>({count:p.count,Mean:p.mean,Expected:run.stress.expected}));
-    if (simulationView === "Histogram" || simulationView === "Tail distribution") {
-      const losses=run.stress.losses, start=simulationView==="Tail distribution"?run.stress.p95:0;
-      const end=losses[losses.length-1], width=(end-start)/20||1;
-      const bins=Array.from({length:20},(_,i)=>({loss:Math.round(start+width*i),Draws:0}));
-      for(const v of losses) if(v>=start) bins[Math.min(19,Math.floor((v-start)/width))].Draws++;
+    if (simulationView === "Convergence")
+      return run.stress.convergence.map((p) => ({
+        count: p.count,
+        Mean: p.mean,
+        Expected: run.stress.expected,
+      }));
+    if (
+      simulationView === "Histogram" ||
+      simulationView === "Tail distribution"
+    ) {
+      const losses = run.stress.losses,
+        start = simulationView === "Tail distribution" ? run.stress.p95 : 0;
+      const end = losses[losses.length - 1],
+        width = (end - start) / 20 || 1;
+      const bins = Array.from({ length: 20 }, (_, i) => ({
+        loss: Math.round(start + width * i),
+        Draws: 0,
+      }));
+      for (const v of losses)
+        if (v >= start)
+          bins[Math.min(19, Math.floor((v - start) / width))].Draws++;
       return bins;
     }
-    return Array.from({length:101},(_,i)=>({percentile:i,Probability:i/100}));
+    return Array.from({ length: 101 }, (_, i) => ({
+      percentile: i,
+      Probability: i / 100,
+    }));
   }, [run, simulationView]);
   const [sample, setSample] = useState(0);
+  const [samplePlaying, setSamplePlaying] = useState(false);
+  const [playbackMs, setPlaybackMs] = useState(1000);
+  const simulationChart = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!samplePlaying || !run) return;
+    const timer = setInterval(
+      () => setSample((i) => (i + 1) % run.stress.samples.length),
+      playbackMs,
+    );
+    return () => clearInterval(timer);
+  }, [samplePlaying, run, playbackMs]);
   const scenarioChange = (key: keyof MacroScenario, v: number) =>
     setScenario((s) => ({ ...s, name: "Custom", [key]: v }));
   const presentationSlides = [
@@ -691,7 +775,12 @@ export default function MortgageResearchLab({
             <>
               <progress value={progress} max={paths} />
               <small>
-                {progress.toLocaleString()} / {paths.toLocaleString()} draws
+                {progress.toLocaleString()} / {paths.toLocaleString()} draws ·{" "}
+                {selected} · seed {seed} · {(elapsed / 1000).toFixed(1)}s ·{" "}
+                {Math.round(
+                  progress / Math.max(0.001, elapsed / 1000),
+                ).toLocaleString()}{" "}
+                draws/s
               </small>
             </>
           )}
@@ -737,7 +826,12 @@ export default function MortgageResearchLab({
                   onClick={() => setTrace("Senior attachment")}
                 />
               </dl>
-              <Chart data={comparison} x="percentile" lines={["Baseline", "Stress"]} kind="line" />
+              <Chart
+                data={comparison}
+                x="percentile"
+                lines={["Baseline", "Stress"]}
+                kind="line"
+              />
             </>
           )}
           <div className="studio-actions">
@@ -955,6 +1049,42 @@ export default function MortgageResearchLab({
       )}
       {tab === "Simulation" && (
         <div className="lab-stack">
+          <details className="studio-explanation">
+            <summary>Public economic context</summary>
+            <p>
+              Snapshot retrieved {publicMacro.retrievedAt.slice(0, 10)}. These
+              observations have different publication periods.
+            </p>
+            <p>
+              <a href={publicMacro.unemployment.source}>
+                {publicMacro.unemployment.name}
+              </a>{" "}
+              · {publicMacro.unemployment.value}% ·{" "}
+              {publicMacro.unemployment.period}
+            </p>
+            <p>
+              <a href={publicMacro.housing.source}>
+                {publicMacro.housing.name}
+              </a>{" "}
+              · {publicMacro.housing.value}% · {publicMacro.housing.period}
+            </p>
+            <button
+              onClick={() =>
+                setScenario({
+                  ...SCENARIOS.Baseline,
+                  name: "Public context / assumed GDP",
+                  unemployment: publicMacro.unemployment.value,
+                  housing: publicMacro.housing.value,
+                })
+              }
+            >
+              Apply observed unemployment and housing
+            </button>
+            <p>
+              GDP, rates, recovery and correlation remain baseline assumptions.
+              Macro transmission coefficients remain hypothetical.
+            </p>
+          </details>
           <h2>Economic scenario laboratory</h2>
           <label className="studio-field">
             Scenario preset
@@ -1038,13 +1168,43 @@ export default function MortgageResearchLab({
             mortgages.
           </p>
           <div className="studio-actions">
-            <button disabled={!trained || simulating} onClick={()=>{
-              setSimulationEnabled(true); setSimulationRevision(n=>n+1);
-            }}>{run ? "Replay same seed" : "Run simulation"}</button>
-            <button disabled={!simulating} onClick={()=>{
-              setSimulationEnabled(false); setSimulating(false); setRun(null); setProgress(0);
-            }}>Cancel simulation</button>
-            {simulating && <span role="status">{progress.toLocaleString()} / {paths.toLocaleString()} draws completed</span>}
+            <button
+              disabled={!trained || simulating}
+              onClick={() => {
+                setSimulationEnabled(true);
+                setSimulationRevision((n) => n + 1);
+              }}
+            >
+              {run ? "Replay same seed" : "Run simulation"}
+            </button>
+            <button
+              disabled={!simulating}
+              onClick={() => {
+                setSimulationEnabled(false);
+                setSimulating(false);
+                setRun(null);
+                setProgress(0);
+              }}
+            >
+              Cancel simulation
+            </button>
+            <button
+              disabled={!simulating || !simulationWorker.current}
+              onClick={() => {
+                simulationWorker.current?.postMessage({
+                  control: simulationPaused ? "resume" : "pause",
+                });
+                setSimulationPaused(!simulationPaused);
+              }}
+            >
+              {simulationPaused ? "Resume" : "Pause"}
+            </button>
+            {simulating && (
+              <span role="status">
+                {progress.toLocaleString()} / {paths.toLocaleString()} draws
+                completed
+              </span>
+            )}
           </div>
           {run && trained && (
             <>
@@ -1105,15 +1265,63 @@ export default function MortgageResearchLab({
                   </tbody>
                 </table>
               </div>
-              <label className="studio-field">Visualization
-                <select value={simulationView} onChange={e=>setSimulationView(e.target.value)}>
-                  {["Quantiles","Histogram","Tail distribution","Cumulative probability","Convergence"].map(v=><option key={v}>{v}</option>)}
+              <label className="studio-field">
+                Visualization
+                <select
+                  value={simulationView}
+                  onChange={(e) => setSimulationView(e.target.value)}
+                >
+                  {[
+                    "Quantiles",
+                    "Histogram",
+                    "Tail distribution",
+                    "Cumulative probability",
+                    "Convergence",
+                  ].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
                 </select>
               </label>
-              {simulationView === "Quantiles" ? <Chart data={comparison} x="percentile" lines={["Baseline", "Stress"]} kind="line" />
-                : simulationView === "Cumulative probability" ? <Chart data={comparison} x="Stress" lines={["percentile"]} kind="line" />
-                : simulationView === "Convergence" ? <Chart data={simulationPlot} x="count" lines={["Mean","Expected"]} kind="line" />
-                : <Chart data={simulationPlot} x="loss" lines={["Draws"]} kind="bar" />}
+              <div ref={simulationChart} className="mortgage-simulation-chart">
+                <button
+                  onClick={() =>
+                    void simulationChart.current
+                      ?.requestFullscreen()
+                      .catch(() => setError("Full screen is unavailable."))
+                  }
+                >
+                  Full screen chart
+                </button>
+                {simulationView === "Quantiles" ? (
+                  <Chart
+                    data={comparison}
+                    x="percentile"
+                    lines={["Baseline", "Stress"]}
+                    kind="line"
+                  />
+                ) : simulationView === "Cumulative probability" ? (
+                  <Chart
+                    data={comparison}
+                    x="Stress"
+                    lines={["percentile"]}
+                    kind="line"
+                  />
+                ) : simulationView === "Convergence" ? (
+                  <Chart
+                    data={simulationPlot}
+                    x="count"
+                    lines={["Mean", "Expected"]}
+                    kind="line"
+                  />
+                ) : (
+                  <Chart
+                    data={simulationPlot}
+                    x="loss"
+                    lines={["Draws"]}
+                    kind="bar"
+                  />
+                )}
+              </div>
               <p>
                 {run.paths * 0.001 < 100
                   ? "Warning · p99.9 has fewer than 100 expected tail draws. "
@@ -1127,13 +1335,14 @@ export default function MortgageResearchLab({
                   type="number"
                   min={0}
                   value={lossThreshold}
-                  onChange={(e) => setLossThreshold(Math.max(0, +e.target.value))}
+                  onChange={(e) =>
+                    setLossThreshold(Math.max(0, +e.target.value))
+                  }
                 />
                 <span>
                   {pct(
-                    run.stress.losses.filter(
-                      (v) => v > lossThreshold,
-                    ).length / run.paths,
+                    run.stress.losses.filter((v) => v > lossThreshold).length /
+                      run.paths,
                   )}
                 </span>
               </label>
@@ -1165,6 +1374,42 @@ export default function MortgageResearchLab({
                   ))}
                 </select>
               </label>
+              <div className="studio-actions">
+                <button onClick={() => setSamplePlaying((v) => !v)}>
+                  {samplePlaying ? "Pause playback" : "Play retained outcomes"}
+                </button>
+                <button
+                  onClick={() => {
+                    setSamplePlaying(false);
+                    setSample((i) => (i + 1) % run.stress.samples.length);
+                  }}
+                >
+                  Step forward
+                </button>
+                <button
+                  onClick={() => {
+                    setSample(0);
+                    setSamplePlaying(true);
+                  }}
+                >
+                  Replay outcomes
+                </button>
+                <label>
+                  Playback speed{" "}
+                  <select
+                    value={playbackMs}
+                    onChange={(e) => setPlaybackMs(+e.target.value)}
+                  >
+                    <option value={2000}>0.5×</option>
+                    <option value={1000}>1×</option>
+                    <option value={500}>2×</option>
+                  </select>
+                </label>
+              </div>
+              <small>
+                Playback cycles through the five stored draws and the worst
+                observed draw. All draws contribute to statistics.
+              </small>
               {run.stress.samples[sample] && (
                 <p>
                   Loss {usd(run.stress.samples[sample].loss)} ·{" "}
@@ -1264,6 +1509,12 @@ export default function MortgageResearchLab({
                       : reverse.value.toPrecision(5)}{" "}
                     · outcome {reverse.outcome?.toPrecision(5) ?? "—"}.
                   </p>
+                  <p>
+                    Starting input ·{" "}
+                    {reverse.starting?.toPrecision(5) ?? "Not defined"} · change{" "}
+                    {reverse.distance?.toPrecision(5) ?? "—"} · target{" "}
+                    {reverse.target}.
+                  </p>
                   <Chart
                     data={reverse.points}
                     x="x"
@@ -1287,10 +1538,25 @@ export default function MortgageResearchLab({
               <button disabled={validating} onClick={validate}>
                 {validating ? "Checking…" : "Run independent checks"}
               </button>
-              {checks && <div className="studio-panel">
-                <strong>{checks.filter(c => c.status === "Pass").length} passed · {checks.filter(c => c.status === "Warning").length} warnings · {checks.filter(c => c.status === "Fail").length} failed</strong>
-                {checks.map(c => <p key={c.id}><b>{c.id} · {c.status} · {c.name}</b><br />{c.evidence}</p>)}
-              </div>}
+              {checks && (
+                <div className="studio-panel">
+                  <strong>
+                    {checks.filter((c) => c.status === "Pass").length} passed ·{" "}
+                    {checks.filter((c) => c.status === "Warning").length}{" "}
+                    warnings ·{" "}
+                    {checks.filter((c) => c.status === "Fail").length} failed
+                  </strong>
+                  {checks.map((c) => (
+                    <p key={c.id}>
+                      <b>
+                        {c.id} · {c.status} · {c.name}
+                      </b>
+                      <br />
+                      {c.evidence}
+                    </p>
+                  ))}
+                </div>
+              )}
               {findings.map((f) => (
                 <div className="studio-panel" key={f.name}>
                   <strong>
@@ -1383,6 +1649,48 @@ export default function MortgageResearchLab({
               }}
             />
           </label>
+          {records.length >= 2 && (
+            <div className="studio-panel">
+              <h3>Compare saved experiments</h3>
+              {([0, 1] as const).map((i) => (
+                <label className="studio-field" key={i}>
+                  Experiment {i + 1}
+                  <select
+                    value={compareIds[i] || records[i].id}
+                    onChange={(e) =>
+                      setCompareIds((ids) =>
+                        i === 0
+                          ? [e.target.value, ids[1]]
+                          : [ids[0], e.target.value],
+                      )
+                    }
+                  >
+                    {records.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} · {r.executedAt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              {(() => {
+                const a = records.find(
+                  (r) => r.id === (compareIds[0] || records[0].id),
+                );
+                const b = records.find(
+                  (r) => r.id === (compareIds[1] || records[1].id),
+                );
+                return a && b ? (
+                  <p>
+                    Stress expected loss {usd(a.results.stressMean)} →{" "}
+                    {usd(b.results.stressMean)} · change{" "}
+                    {usd(b.results.stressMean - a.results.stressMean)}. Stress
+                    p99 change {usd(b.results.stressP99 - a.results.stressP99)}.
+                  </p>
+                ) : null;
+              })()}
+            </div>
+          )}
           {records.map((r) => (
             <div className="studio-panel" key={r.id}>
               <strong>{r.name}</strong>
@@ -1444,6 +1752,7 @@ export default function MortgageResearchLab({
                     deal,
                     rows,
                     notes + "\n" + conclusion,
+                    { threshold, fnCost, fpCost, capacity, checks, reverse },
                   ).catch(() => setError("PDF export failed."));
               }}
             >
@@ -1497,12 +1806,21 @@ export default function MortgageResearchLab({
             <h1>{presentationSlides[presentStep][0]}</h1>
             <p>{presentationSlides[presentStep][1]}</p>
             <div className="studio-actions">
-              {!trained && <button disabled={training} onClick={()=>startTraining()}>
-                {training ? "Launching…" : "Launch research case"}
-              </button>}
-              {presentStep === presentationSlides.length-1 && <button onClick={()=>{
-                onExitPresentation(); setTab("Reports");
-              }}>Open research report</button>}
+              {!trained && (
+                <button disabled={training} onClick={() => startTraining()}>
+                  {training ? "Launching…" : "Launch research case"}
+                </button>
+              )}
+              {presentStep === presentationSlides.length - 1 && (
+                <button
+                  onClick={() => {
+                    onExitPresentation();
+                    setTab("Reports");
+                  }}
+                >
+                  Open research report
+                </button>
+              )}
               <button
                 disabled={presentStep === 0}
                 onClick={() => setPresentStep((s) => s - 1)}
@@ -1539,6 +1857,15 @@ function BaselineInvestigation({
   }) => void;
 }) {
   const [status, setStatus] = useState("");
+  const [predictions, setPredictions] = useState<
+    CreditFit["predictions"] | null
+  >(null);
+  const [cutoff, setCutoff] = useState(0.5),
+    [fnPrice, setFnPrice] = useState(5),
+    [fpPrice, setFpPrice] = useState(1);
+  const diagnostic = predictions
+    ? thresholdMetrics(predictions, cutoff, fnPrice)
+    : null;
   const fit = async () => {
     setStatus("Fitting original synthetic delinquency model");
     try {
@@ -1551,13 +1878,15 @@ function BaselineInvestigation({
       );
       w.onmessage = async (e: MessageEvent) => {
         if (e.data.type === "complete") {
-          const { thresholdMetrics } = await import("@/lib/credit-studio");
+          setPredictions(e.data.fit.predictions);
           const d = thresholdMetrics(e.data.fit.predictions, 0.5, 5);
           onResult({
             ...d,
             accuracy: (d.tp + d.tn) / e.data.fit.predictions.length,
           });
-          setStatus("Original baseline reproduced at threshold 0.50.");
+          setStatus(
+            "Original implementation evaluated at threshold 0.50. Compare the observed counts with the supplied reference below.",
+          );
           w.terminate();
         } else if (e.data.type === "error") {
           setStatus(e.data.error);
@@ -1582,6 +1911,55 @@ function BaselineInvestigation({
       </p>
       <button onClick={() => void fit()}>Reproduce original baseline</button>
       <p role="status">{status}</p>
+      <p>
+        Supplied reference at 0.50 · TP 3, TN 452, FP 4, FN 43 · cost 219 units.
+      </p>
+      {diagnostic && (
+        <>
+          <label className="studio-field">
+            Exploratory threshold · {cutoff.toFixed(2)}
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value={cutoff}
+              onChange={(e) => setCutoff(+e.target.value)}
+            />
+          </label>
+          <label className="studio-field">
+            False-negative cost
+            <input
+              type="number"
+              min="0"
+              value={fnPrice}
+              onChange={(e) => setFnPrice(Math.max(0, +e.target.value))}
+            />
+          </label>
+          <label className="studio-field">
+            False-positive cost
+            <input
+              type="number"
+              min="0"
+              value={fpPrice}
+              onChange={(e) => setFpPrice(Math.max(0, +e.target.value))}
+            />
+          </label>
+          <p>
+            TP {diagnostic.tp} · TN {diagnostic.tn} · FP {diagnostic.fp} · FN{" "}
+            {diagnostic.fn} · review workload {diagnostic.workload}.
+          </p>
+          <p>
+            Precision {pct(diagnostic.precision)} · recall{" "}
+            {pct(diagnostic.recall)} · cost{" "}
+            {diagnostic.fn * fnPrice + diagnostic.fp * fpPrice} units.
+          </p>
+          <small>
+            This original holdout exploration is descriptive. Use the Modeling
+            tab for validation-selected thresholds.
+          </small>
+        </>
+      )}
     </div>
   );
 }

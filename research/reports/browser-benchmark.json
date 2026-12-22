@@ -1,31 +1,33 @@
 {
-  "date": "2026-12-22T00:25:49.778Z",
+  "date": "2026-12-22T00:43:33.332Z",
   "platform": "darwin",
   "arch": "arm64",
   "node": "v20.20.2",
   "browser": "160.0.8195.19",
   "viewport": "1440x1000",
   "conditions": "Static local preview, Chromium headless, single browser tab. End-to-end times include UI and simulation debounce.",
-  "initialLoadMs": 647,
-  "fitAndInitialSimulationMs": 1375,
+  "initialLoadMs": 617,
+  "fitAndRenderMs": 1382,
+  "fitAndInitialSimulationMs": 2205,
+  "originalBaseline": "Why High Classification Accuracy Can Conceal Credit Risk\n\nReproduce the original synthetic 90-day delinquency model. This target differs from mortgage default.\n\nReproduce original baseline\n\nOriginal implementation evaluated at threshold 0.50. Compare the observed counts with the supplied reference below.\n\nSupplied reference at 0.50 · TP 3, TN 452, FP 4, FN 43 · cost 219 units.\n\nExploratory threshold · 0.50\nFalse-negative cost\nFalse-positive cost\n\nTP 3 · TN 452 · FP 4 · FN 43 · review workload 7.\n\nPrecision 42.86% · recall 6.52% · cost 219 units.\n\nThis original holdout exploration is descriptive. Use the Modeling tab for validation-selected thresholds.",
   "simulations": {
     "10000": {
-      "elapsedMs": 38,
-      "animationFrames": 2,
-      "mainHeapMiB": 27.82
+      "elapsedMs": 845,
+      "animationFrames": 51,
+      "mainHeapMiB": 20.27
     },
     "50000": {
-      "elapsedMs": 2803,
-      "animationFrames": 168,
-      "mainHeapMiB": 16.5
+      "elapsedMs": 2297,
+      "animationFrames": 276,
+      "mainHeapMiB": 21.22
     },
     "100000": {
-      "elapsedMs": 4319,
-      "animationFrames": 518,
-      "mainHeapMiB": 23.54
+      "elapsedMs": 4309,
+      "animationFrames": 774,
+      "mainHeapMiB": 24.5
     }
   },
-  "scenarioInteractionObservationMs": 1017,
-  "pdfDownloadMs": 3063,
-  "mainHeapMiB": 25.77
+  "scenarioRecalculationMs": 4338,
+  "pdfDownloadMs": 46,
+  "mainHeapMiB": 17.18
 }

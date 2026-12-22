@@ -56,6 +56,8 @@ test("models share held out observations and threshold uses validation", () => {
     "Decision tree",
     "Random forest",
     "Probit",
+    "Gradient boosting",
+    "Exponential survival",
   ]);
   for (const m of models) {
     expect(m.test.map((r) => r.id)).toEqual(models[0].test.map((r) => r.id));
@@ -82,40 +84,83 @@ import {
   reverseSearch,
 } from "../lib/structured-deal";
 import fixtures from "../../research/datasets/credit-fixtures.json";
+import { parseMortgageCsv, splitHistoricalMortgage } from "../lib/mortgage-import";
 const prefix = process.env.NEXT_PUBLIC_BASE_PATH ?? "/KBRA_Research_Assistant";
 
-test("flagship research workflow", async ({page})=>{
+test("historical import validates outcome windows and purges overlapping labels", () => {
+  const loans=generateMortgage({...DEFAULT_MORTGAGE,count:400,balance:80000000});
+  const date=(month:number)=>new Date(Date.UTC(1980,month,1)).toISOString().slice(0,10);
+  const rows=loans.map((l,i)=>({...l,origination_date:date(i),observation_date:date(i),
+    outcome_end:date(i+12),default_date:l.default_flag?date(i+1):null}));
+  const keys=Object.keys(rows[0]) as (keyof typeof rows[number])[];
+  const csv=[keys.join(","),...rows.map(r=>keys.map(k=>r[k]??"").join(","))].join("\n");
+  const parsed=parseMortgageCsv(csv);
+  const split=splitHistoricalMortgage(parsed);
+  expect(split.excluded).toBeGreaterThan(0);
+  expect(split.train.length).toBeGreaterThan(100);
+  expect(()=>parseMortgageCsv(csv.replace("1981-01-01","1980-01-02"))).toThrow();
+});
+
+test("flagship research workflow", async ({ page }) => {
   test.setTimeout(120000);
-  await page.goto(prefix+"/");
-  const lab=page.getByRole("region",{name:"Mortgage research laboratory"});
-  await lab.getByRole("button",{name:"Launch mortgage research"}).click();
-  await expect(lab.getByText("Stress expected loss")).toBeVisible({timeout:90000});
-  await lab.getByRole("tab",{name:"Data",exact:true}).click();
-  await expect(lab.getByText("2,500",{exact:true})).toBeVisible();
-  await lab.getByRole("tab",{name:"Modeling",exact:true}).click();
+  await page.goto(prefix + "/");
+  const lab = page.getByRole("region", {
+    name: "Mortgage research laboratory",
+  });
+  await lab.getByRole("button", { name: "Launch mortgage research" }).click();
+  await expect(lab.getByText("Stress expected loss")).toBeVisible({
+    timeout: 90000,
+  });
+  await lab.getByRole("tab", { name: "Data", exact: true }).click();
+  await expect(lab.getByText("2,500", { exact: true })).toBeVisible();
+  await lab.getByRole("tab", { name: "Modeling", exact: true }).click();
   await expect(lab.getByText("Credit model comparison")).toBeVisible();
-  await lab.getByRole("button",{name:"Use validation-selected threshold"}).click();
-  await lab.getByRole("tab",{name:"Simulation",exact:true}).click();
+  await lab
+    .getByRole("button", { name: "Use validation-selected threshold" })
+    .click();
+  await lab.getByRole("tab", { name: "Simulation", exact: true }).click();
+  await lab.getByLabel("Draws").selectOption("50000");
+  await lab.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(lab.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await lab.getByRole("button", { name: "Resume", exact: true }).click();
+  await lab.getByRole("button", { name: "Cancel simulation" }).click();
   await lab.getByLabel("Draws").selectOption("100");
-  await expect(lab.getByText(/100 draws per scenario/)).toBeVisible({timeout:30000});
-  await lab.getByRole("tab",{name:"Structured finance",exact:true}).click();
-  await lab.getByRole("button",{name:"Project monthly cash flows"}).click();
-  await expect(lab.getByText(/Payment priorities/)).toBeVisible({timeout:60000});
+  await lab.getByRole("button", { name: "Run simulation", exact: true }).click();
+  await expect(lab.getByText(/100 draws per scenario/)).toBeVisible({
+    timeout: 30000,
+  });
+  await lab.getByLabel("Visualization").selectOption("Convergence");
+  await lab.getByRole("button", { name: "Step forward" }).click();
+  await lab.getByRole("button", { name: "Play retained outcomes" }).click();
+  await lab.getByRole("button", { name: "Pause playback" }).click();
+  await lab
+    .getByRole("tab", { name: "Structured finance", exact: true })
+    .click();
+  await lab.getByRole("button", { name: "Project monthly cash flows" }).click();
+  await expect(lab.getByText(/Payment priorities/)).toBeVisible({
+    timeout: 60000,
+  });
   await lab.getByLabel("Stress variable").selectOption("Portfolio loss");
-  await lab.getByRole("button",{name:"Run reverse stress test"}).click();
-  await expect(lab.getByText(/Grid-checked bisection/)).toBeVisible({timeout:30000});
-  await lab.getByRole("tab",{name:"Validation",exact:true}).click();
+  await lab.getByRole("button", { name: "Run reverse stress test" }).click();
+  await expect(lab.getByText(/Grid-checked bisection/)).toBeVisible({
+    timeout: 30000,
+  });
+  await lab.getByRole("tab", { name: "Validation", exact: true }).click();
   await expect(lab.getByText(/Cash conservation/)).toBeVisible();
-  await lab.getByRole("button",{name:"Run independent checks"}).click();
-  await expect(lab.getByText(/014 · Pass · Python\/browser parity/)).toBeVisible({timeout:30000});
+  await lab.getByRole("button", { name: "Run independent checks" }).click();
+  await expect(
+    lab.getByText(/014 · Pass · Python\/browser parity/),
+  ).toBeVisible({ timeout: 30000 });
   await expect(lab.getByText(/008 · Pass · Cash conservation/)).toBeVisible();
-  await lab.getByRole("tab",{name:"Experiments",exact:true}).click();
-  await lab.getByRole("button",{name:"Save active experiment"}).click();
-  await expect(lab.getByRole("button",{name:"Reproduce"})).toBeVisible();
-  await lab.getByRole("tab",{name:"Reports",exact:true}).click();
-  const download=page.waitForEvent("download");
-  await lab.getByRole("button",{name:"Download research PDF"}).click();
-  expect((await download).suggestedFilename()).toBe("mortgage-credit-research.pdf");
+  await lab.getByRole("tab", { name: "Experiments", exact: true }).click();
+  await lab.getByRole("button", { name: "Save active experiment" }).click();
+  await expect(lab.getByRole("button", { name: "Reproduce" })).toBeVisible();
+  await lab.getByRole("tab", { name: "Reports", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await lab.getByRole("button", { name: "Download research PDF" }).click();
+  expect((await download).suggestedFilename()).toBe(
+    "mortgage-credit-research.pdf",
+  );
 });
 
 test("shared Python and browser financial fixtures", () => {
