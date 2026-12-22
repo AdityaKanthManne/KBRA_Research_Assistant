@@ -33,8 +33,8 @@ test("synthetic mortgage quality and deterministic cohorts", () => {
     ),
   ).toBe(true);
   const other = generateMortgage({ ...DEFAULT_MORTGAGE, seed: 43 });
-  const otherIds = new Set(other.map(l=>l.loan_id));
-  expect(a.filter(l=>otherIds.has(l.loan_id))).toHaveLength(0);
+  const otherIds = new Set(other.map((l) => l.loan_id));
+  expect(a.filter((l) => otherIds.has(l.loan_id))).toHaveLength(0);
 });
 
 test("models share held out observations and threshold uses validation", () => {
@@ -65,4 +65,61 @@ test("models share held out observations and threshold uses validation", () => {
       chooseThreshold(m.validation, 5, 1, 30).workload,
     ).toBeLessThanOrEqual(30);
   }
+});
+
+import {
+  allocateLoss,
+  DEFAULT_TRANCHES,
+  expectedLoss,
+  simulateCredit,
+  SCENARIOS,
+  stressProbabilities,
+  calibrateMean,
+} from "../lib/credit-transmission";
+import {
+  DEFAULT_DEAL,
+  projectDeal,
+  reverseSearch,
+} from "../lib/structured-deal";
+import fixtures from "../../research/datasets/credit-fixtures.json";
+
+test("shared Python and browser financial fixtures", () => {
+  for (const c of fixtures.expectedLoss)
+    expect(expectedLoss(c.pd, c.lgd, c.ead)).toBeCloseTo(c.expected, 5);
+  for (const c of fixtures.tranches)
+    expect(allocateLoss(c.loss).map((t) => t.loss)).toEqual(c.expected);
+});
+
+test("scenario propagation, common draws and cash conservation", () => {
+  const loans = generateMortgage({
+    ...DEFAULT_MORTGAGE,
+    count: 100,
+    balance: 500000000,
+  });
+  const base = calibrateMean(
+    loans.map(() => 0.03),
+    0.03,
+  ).probabilities;
+  const stress = stressProbabilities(base, SCENARIOS.Severe);
+  expect(stress.every((p, i) => p > base[i])).toBe(true);
+  const input = {
+    loans,
+    base,
+    stress,
+    scenario: SCENARIOS.Severe,
+    paths: 100,
+    seed: 42,
+  };
+  const a = simulateCredit(input),
+    b = simulateCredit(input);
+  expect(a.base.losses).toEqual(b.base.losses);
+  expect(a.stress.losses).toEqual(b.stress.losses);
+  expect(a.stress.mean).toBeGreaterThan(a.base.mean);
+  const rows = projectDeal(loans, stress, 0.4, DEFAULT_DEAL);
+  expect(Math.max(...rows.map((r) => Math.abs(r.reconciliation)))).toBeLessThan(
+    0.001,
+  );
+  expect(rows.every((r) => r.balances.every((v) => v >= 0))).toBe(true);
+  expect(reverseSearch((x) => x * x, 0, 10, 25).value).toBeCloseTo(5);
+  expect(reverseSearch((x) => Math.sin(x), 0, 6, 0.8).method).toContain("Grid");
 });

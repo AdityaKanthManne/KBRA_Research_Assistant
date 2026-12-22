@@ -349,11 +349,15 @@ export function chooseThreshold(
 ) {
   let best = { threshold: 1.000001, cost: Infinity, workload: 0 };
   for (let i = 0; i <= 100; i++) {
-    const threshold = i / 100,
-      d = modelDiagnostics(rows, threshold, fnCost, fpCost),
-      workload = d.tp + d.fp;
-    if (workload <= capacity && d.cost < best.cost)
-      best = { threshold, cost: d.cost, workload };
+    const threshold = i / 100;
+    let fn=0,fp=0,workload=0;
+    for(const r of rows){
+      if(r.probability>=threshold){workload++;if(!r.target)fp++;}
+      else if(r.target)fn++;
+    }
+    const cost=fnCost*fn+fpCost*fp;
+    if (workload <= capacity && cost < best.cost)
+      best = { threshold, cost, workload };
   }
   if (!Number.isFinite(best.cost)) {
     const d = modelDiagnostics(rows, 1.000001, fnCost, fpCost);
