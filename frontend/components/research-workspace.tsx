@@ -10,6 +10,26 @@ import {
   Trash2,
   Download,
   ArrowRight,
+  ArrowUpRight,
+  Activity as Pulse,
+  LayoutDashboard,
+  Database,
+  ShieldCheck,
+  FlaskConical,
+  ChartNoAxesCombined,
+  Waves,
+  Layers3,
+  SlidersHorizontal,
+  FileText,
+  History,
+  BookOpen,
+  Search as SearchIcon,
+  Sun,
+  Moon,
+  Menu,
+  X,
+  Command,
+  Info,
 } from "lucide-react";
 import { BASE_PATH, STATIC_DEMO } from "@/lib/deployment";
 import {
@@ -77,7 +97,221 @@ const initial: Note[] = [
   },
 ];
 type ActivityEntry = { id: string; time: string; action: string };
+const destinations = [
+  {
+    id: "overview",
+    label: "Overview",
+    icon: LayoutDashboard,
+    description: "Research dashboard and quick access.",
+  },
+  {
+    id: "mortgage-case",
+    label: "Mortgage case study",
+    icon: ShieldCheck,
+    description: "Stress a $500M portfolio and inspect tranche losses.",
+  },
+  {
+    id: "data",
+    label: "Data explorer",
+    icon: Database,
+    description: "Find securities, inspect filings and import prices.",
+  },
+  {
+    id: "models",
+    label: "Model lab",
+    icon: ChartNoAxesCombined,
+    description: "Compare forecasts and build alpha signals.",
+  },
+  {
+    id: "credit-studios",
+    label: "Credit risk",
+    icon: ShieldCheck,
+    description: "Evaluate historical and synthetic credit models.",
+  },
+  {
+    id: "scenarios",
+    label: "Economic scenarios",
+    icon: SlidersHorizontal,
+    description: "Explore macro assumptions and portfolio losses.",
+  },
+  {
+    id: "simulations",
+    label: "Monte Carlo",
+    icon: Waves,
+    description: "Run seeded simulations and inspect individual paths.",
+  },
+  {
+    id: "waterfall-studio",
+    label: "Cash waterfall",
+    icon: Layers3,
+    description: "Trace monthly cash allocation and tranche payments.",
+  },
+  {
+    id: "validation",
+    label: "Model validation",
+    icon: FlaskConical,
+    description: "Inspect regression diagnostics and assumptions.",
+  },
+  {
+    id: "quant-engine",
+    label: "Research tools",
+    icon: Pulse,
+    description: "Explore additional quantitative research tools.",
+  },
+  {
+    id: "notes",
+    label: "Research report",
+    icon: FileText,
+    description: "Edit notes and export your research.",
+  },
+  {
+    id: "timeline",
+    label: "Activity history",
+    icon: History,
+    description: "Review recorded research activity.",
+  },
+  {
+    id: "governance",
+    label: "Model cards",
+    icon: BookOpen,
+    description: "Review intended use, sources and limitations.",
+  },
+] as const;
+type Destination = (typeof destinations)[number]["id"];
+const aliases: Record<string, Destination> = {
+  "historical-credit": "credit-studios",
+  overview: "overview",
+};
+function destinationFromHash(): Destination {
+  if (typeof window === "undefined") return "overview";
+  const hash = decodeURIComponent(window.location.hash.slice(1));
+  return (
+    aliases[hash] || destinations.find((d) => d.id === hash)?.id || "overview"
+  );
+}
+function MagneticLink({
+  href,
+  children,
+  className = "",
+}: {
+  href: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <a
+      href={href}
+      className={className}
+      onPointerMove={(e) => {
+        if (
+          e.pointerType !== "mouse" ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+          return;
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty(
+          "--mx",
+          `${(e.clientX - r.left - r.width / 2) * 0.09}px`,
+        );
+        e.currentTarget.style.setProperty(
+          "--my",
+          `${(e.clientY - r.top - r.height / 2) * 0.13}px`,
+        );
+      }}
+      onPointerLeave={(e) => {
+        e.currentTarget.style.removeProperty("--mx");
+        e.currentTarget.style.removeProperty("--my");
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+function RiskIllustration() {
+  const curves = [0, 1, 2, 3, 4, 5, 6, 7];
+  return (
+    <div className="risk-illustration" aria-hidden="true">
+      <div className="illustration-label">
+        <span className="live-dot" /> RESEARCH VISUALIZATION
+      </div>
+      <svg viewBox="0 0 440 220" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="risk-fill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#e9b83f" stopOpacity=".32" />
+            <stop offset="100%" stopColor="#e9b83f" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[40, 80, 120, 160, 200].map((y) => (
+          <path key={y} d={`M12 ${y} H428`} stroke="#ffffff" opacity=".08" />
+        ))}
+        {[32, 92, 152, 212, 272, 332, 392].map((x) => (
+          <path key={x} d={`M${x} 12 V204`} stroke="#ffffff" opacity=".06" />
+        ))}
+        <path
+          d="M12 199 C80 198 96 184 124 143 S170 39 204 44 S250 121 278 155 S355 195 428 199 L428 204 H12Z"
+          fill="url(#risk-fill)"
+        />
+        {curves.map((i) => (
+          <path
+            key={i}
+            d={`M12 199 C${78 + i * 2} 199 ${96 + i * 4} ${183 - i * 3} ${124 + i * 6} ${143 - i * 5} S${170 + i * 8} ${39 + i * 3} ${204 + i * 8} ${44 + i * 4} S${250 + i * 6} ${121 + i * 3} ${278 + i * 5} 155 S355 195 428 199`}
+            stroke={i === 0 ? "#f0c44e" : "#d8ac45"}
+            strokeWidth={i === 0 ? 2.5 : 1}
+            opacity={i === 0 ? 1 : 0.27}
+            fill="none"
+          />
+        ))}
+        <path
+          d="M315 18 V204"
+          stroke="#f0c44e"
+          strokeDasharray="4 5"
+          opacity=".7"
+        />
+        <circle cx="315" cy="184" r="4" fill="#f0c44e" />
+      </svg>
+      <div className="illustration-foot">
+        <span>Loss distribution</span>
+        <span>Illustrative</span>
+      </div>
+    </div>
+  );
+}
 export default function ResearchWorkspace() {
+  const [view, setView] = useState<Destination>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const palette = useRef<HTMLDialogElement>(null);
+  const about = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const sync = () => {
+      setView(destinationFromHash());
+      setMenuOpen(false);
+      const id = window.location.hash.slice(1);
+      requestAnimationFrame(() => {
+        if (id === "historical-credit")
+          document.getElementById(id)?.scrollIntoView();
+        else window.scrollTo({ top: 0, behavior: "instant" });
+      });
+    };
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!about.current?.open) {
+          setPaletteQuery("");
+          palette.current?.showModal();
+        }
+      }
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, []);
+  const current = destinations.find((d) => d.id === view)!;
   const [mode, setMode] = useState<"Beginner" | "Analyst" | "Researcher">(
     "Analyst",
   );
@@ -191,6 +425,22 @@ export default function ResearchWorkspace() {
         setError("Browser storage is full. Download the page before leaving.");
       }
   }, [ready, notes, title, symbol, prices, bench, filing, selected]);
+  const previousNoteCount = useRef<number | null>(null);
+  const [noteNotice, setNoteNotice] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    if (
+      previousNoteCount.current !== null &&
+      notes.length > previousNoteCount.current
+    )
+      setNoteNotice(true);
+    previousNoteCount.current = notes.length;
+  }, [notes.length, ready]);
+  useEffect(() => {
+    if (!noteNotice) return;
+    const timer = window.setTimeout(() => setNoteNotice(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [noteNotice]);
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError("");
@@ -347,17 +597,30 @@ export default function ResearchWorkspace() {
     if (!workspaceRef.current) return;
     setExporting(true);
     try {
+      workspaceRef.current.classList.add("is-exporting");
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
       await downloadWorkspacePage(workspaceRef.current, symbol);
     } catch {
       setError("Page export failed. Please try again.");
     } finally {
+      workspaceRef.current?.classList.remove("is-exporting");
       setExporting(false);
     }
   };
   return (
     <div className="research-app" ref={workspaceRef}>
       <header className="research-header">
-        <a href="#data" className="research-brand">
+        <button
+          className="mobile-menu-toggle"
+          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? <X size={21} /> : <Menu size={21} />}
+        </button>
+        <a href="#overview" className="research-brand">
           <img
             className="kbra-logo"
             src={`${BASE_PATH}/kbra.webp`}
@@ -366,50 +629,156 @@ export default function ResearchWorkspace() {
             height={48}
           />
           <span className="research-brand-name">
-            Credit Research Workbench
-            <small>Aditya Kanth Manne · Application project</small>
+            Credit Research <small>Independent workbench</small>
           </span>
         </a>
-
-        <button
-          className="page-download"
-          onClick={() => void exportPage()}
-          disabled={exporting}
-          data-export-ignore
-        >
-          <Download size={17} />{" "}
-          {exporting ? "Preparing…" : "Download entire page"}
-        </button>
+        <div className="header-tools">
+          <button
+            className="command-trigger"
+            aria-label="Search tools"
+            onClick={() => {
+              setPaletteQuery("");
+              palette.current?.showModal();
+            }}
+          >
+            <SearchIcon size={17} />
+            <span>Search tools</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button
+            className="header-icon"
+            aria-label={theme === "light" ? "Dark mode" : "Light mode"}
+            title="Toggle appearance"
+            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+          >
+            {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
+          </button>
+          <button
+            className="header-icon"
+            aria-label="About this project"
+            title="About this project"
+            onClick={() => about.current?.showModal()}
+          >
+            <Info size={19} />
+          </button>
+          <button
+            className="page-download"
+            aria-label="Export workspace"
+            onClick={() => void exportPage()}
+            disabled={exporting}
+            data-export-ignore
+          >
+            <Download size={16} />{" "}
+            <span>{exporting ? "Preparing…" : "Export workspace"}</span>
+          </button>
+        </div>
       </header>
-      <nav className="workspace-sidebar" aria-label="Research navigation">
-        <strong>Research workspace</strong>
-        {[
-          ["overview", "Overview"],
-          ["data", "Data explorer"],
-          ["historical-credit", "Credit risk"],
-          ["scenarios", "Economic scenarios"],
-          ["simulations", "Simulations"],
-          ["waterfall-studio", "Cash waterfall"],
-          ["validation", "Model validation"],
-          ["notes", "Research report"],
-          ["timeline", "Research history"],
-          ["models", "Market & alpha"],
-        ].map(([id, label]) => (
-          <a key={id} href={"#" + id}>
-            {label}
+      {menuOpen && (
+        <button
+          className="navigation-scrim"
+          aria-label="Close navigation"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <nav
+        className={`workspace-sidebar ${menuOpen ? "is-open" : ""}`}
+        aria-label="Research navigation"
+      >
+        <div className="sidebar-heading">WORKSPACE</div>
+        {destinations.map(({ id, label, icon: Icon }, i) => (
+          <a
+            key={id}
+            href={"#" + id}
+            className={view === id ? "is-active" : ""}
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => setMenuOpen(false)}
+          >
+            <Icon size={18} strokeWidth={1.8} />
+            <span>{label}</span>
+            {i === 0 && <span className="nav-indicator" />}
           </a>
         ))}
+        <div className="sidebar-bottom">
+          <span className="avatar">AM</span>
+          <span>
+            <strong>Aditya Manne</strong>
+            <small>Portfolio workspace</small>
+          </span>
+        </div>
       </nav>
       <main className="research-main">
-        <div className="research-kicker">INVESTMENT RESEARCH WORKSPACE</div>
-        <h1>Credit research workspace</h1>
-        <p className="research-sub">
-          Load an investment, compare models and explore credit scenarios in one
-          workspace.
-        </p>
-        <div className="studio-actions workspace-preferences">
+        <div className="workspace-breadcrumb">
+          <span>Workspace</span>
+          <span aria-hidden="true">/</span>
+          <strong>{current.label}</strong>
+        </div>
+        <section className="overview-view" hidden={view !== "overview"}>
+          <div className="overview-hero">
+            <div className="hero-copy">
+              <div className="research-kicker">
+                <span className="kicker-line" /> QUANTITATIVE RESEARCH
+              </div>
+              <h1>
+                Credit Research
+                <br />
+                <span>Workbench</span>
+              </h1>
+              <p>
+                Explore credit risk, test financial assumptions, and turn model
+                results into reproducible research.
+              </p>
+              <div className="hero-actions">
+                <MagneticLink href="#mortgage-case" className="hero-primary">
+                  Explore stress case <ArrowRight size={17} />
+                </MagneticLink>
+                <a href="#data" className="hero-secondary">
+                  Explore data <ArrowUpRight size={16} />
+                </a>
+              </div>
+            </div>
+            <RiskIllustration />
+          </div>
+          <div className="overview-heading">
+            <div>
+              <div className="research-kicker">RESEARCH TOOLKIT</div>
+              <h2>Explore the workspace</h2>
+            </div>
+            <span>Choose a starting point</span>
+          </div>
+          <div className="tool-grid">
+            {destinations
+              .filter((d) =>
+                [
+                  "mortgage-case",
+                  "data",
+                  "models",
+                  "credit-studios",
+                  "simulations",
+                  "notes",
+                ].includes(d.id),
+              )
+              .map(({ id, label, icon: Icon, description }) => (
+                <a className="tool-tile" href={"#" + id} key={id}>
+                  <span className="tile-icon">
+                    <Icon size={22} strokeWidth={1.7} />
+                  </span>
+                  <ArrowUpRight className="tile-arrow" size={18} />
+                  <strong>{label}</strong>
+                  <span>{description}</span>
+                </a>
+              ))}
+          </div>
+        </section>
+        <div className="view-heading" hidden={view === "overview"}>
+          <div className="research-kicker">
+            <span className="kicker-line" /> RESEARCH WORKSPACE
+          </div>
+          <h1>{current.label}</h1>
+          <p>{current.description}</p>
+        </div>
+        <div className="workspace-preferences" hidden={view !== "overview"}>
           <label>
-            Workspace mode{" "}
+            Workspace mode
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as typeof mode)}
@@ -419,73 +788,54 @@ export default function ResearchWorkspace() {
               <option>Researcher</option>
             </select>
           </label>
-          <button
-            onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
-          >
-            {theme === "light" ? "Dark mode" : "Light mode"}
-          </button>
+          {mode === "Beginner" && (
+            <p>
+              Start with data, then adjust assumptions and run a model. Open
+              methodology sections for guidance.
+            </p>
+          )}
+          {mode === "Researcher" && (
+            <p>
+              Inspect seeds, coefficients, holdout metrics and methodology in
+              each studio.
+            </p>
+          )}
         </div>
-        {mode === "Beginner" && (
-          <p className="studio-explanation">
-            Start by loading an investment, then adjust assumptions and run a
-            model. Open each methodology section to learn what the results mean.
-          </p>
-        )}
-        {mode === "Researcher" && (
-          <p className="studio-explanation">
-            Researcher view · Inspect seeds, coefficients, holdout metrics and
-            methodology in each studio. Results use the same calculations in
-            every mode.
-          </p>
-        )}
-        <aside className="project-credit" aria-label="About this project">
-          <div className="project-credit-line" aria-hidden="true" />
-          <div>
-            <div className="project-credit-heading">About this project</div>
-            <p>
-              Created by <strong>Aditya Kanth Manne</strong> as an independent
-              portfolio project in support of my application for the{" "}
-              <strong>KBRA 2027 Summer Intern – Quantitative Modeling</strong>{" "}
-              position in New York.
-            </p>
-            <p>
-              An independent quantitative research platform for corporate
-              financial analysis, credit risk modeling, financial forecasting,
-              and reproducible research. Explore stock and ETF data, compare
-              quantitative strategies, and document investment research.
-            </p>
-            <p className="project-tagline">
-              Quantitative research with transparent assumptions.
-            </p>
-          </div>
-        </aside>
+        <div
+          id="mortgage-case"
+          hidden={view !== "mortgage-case"}
+          className="workspace-view"
+        >
+          <CreditCaseStudy
+            applyToWaterfall={(pd, lgd, targetLoss) =>
+              setWaterfallStress((s) => ({
+                pd,
+                lgd,
+                targetLoss,
+                balance: 500000000,
+                run: (s?.run || 0) + 1,
+              }))
+            }
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+            onRun={record}
+            launchHistorical={() => {
+              window.location.hash = "credit-studios";
+            }}
+          />
+        </div>
         {error && (
           <div className="error" role="alert">
             {error}
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <CreditCaseStudy
-          applyToWaterfall={(pd, lgd, targetLoss) =>
-            setWaterfallStress((s) => ({
-              pd,
-              lgd,
-              targetLoss,
-              balance: 500000000,
-              run: (s?.run || 0) + 1,
-            }))
-          }
-          addNote={(title, body) =>
-            setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-          }
-          onRun={record}
-          launchHistorical={() =>
-            document
-              .getElementById("historical-credit")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
-        />
-        <section id="data" className="workspace-section">
+        <section
+          id="data"
+          className="workspace-section"
+          hidden={view !== "data"}
+        >
           <h2 className="workspace-heading">01 · Load data</h2>
           {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
             <div className="project-credit" role="note">
@@ -790,7 +1140,11 @@ export default function ResearchWorkspace() {
             )}
           </section>
         </section>
-        <section id="models" className="workspace-section">
+        <section
+          id="models"
+          className="workspace-section"
+          hidden={view !== "models"}
+        >
           <h2 className="workspace-heading">02 · Model lab</h2>
           <AlphaBuilder
             prices={prices}
@@ -916,7 +1270,11 @@ export default function ResearchWorkspace() {
             )}
           </div>
         </section>
-        <section id="credit-studios" className="workspace-section">
+        <section
+          id="credit-studios"
+          className="workspace-section"
+          hidden={view !== "credit-studios"}
+        >
           <h2 className="workspace-heading">03 · Credit research</h2>
           <HistoricalCreditStudio
             onRun={record}
@@ -931,18 +1289,33 @@ export default function ResearchWorkspace() {
             }
           />
         </section>
-        <section id="scenarios" className="workspace-section">
-          <h2 className="workspace-heading">04 · Scenarios and simulations</h2>
-          <EconomicScenarioStudio
-            onRun={record}
-            applyToWaterfall={(pd, lgd) =>
-              setWaterfallStress((s) => ({ pd, lgd, run: (s?.run || 0) + 1 }))
-            }
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-          <div id="simulations">
+        <section
+          id="scenarios"
+          className="workspace-section"
+          hidden={
+            view !== "scenarios" &&
+            view !== "simulations" &&
+            view !== "waterfall-studio"
+          }
+        >
+          <h2 className="workspace-heading">
+            Scenario assumptions and results
+          </h2>
+          <div hidden={view !== "scenarios"}>
+            <EconomicScenarioStudio
+              onRun={record}
+              applyToWaterfall={(pd, lgd) =>
+                setWaterfallStress((s) => ({ pd, lgd, run: (s?.run || 0) + 1 }))
+              }
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+          </div>
+          <div id="simulations" hidden={view !== "simulations"}>
             <MonteCarloStudio
               onRun={record}
               symbol={symbol}
@@ -955,18 +1328,31 @@ export default function ResearchWorkspace() {
               }
             />
           </div>
-          <WaterfallStudio
-            stress={waterfallStress}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
+          <div hidden={view !== "waterfall-studio"}>
+            <WaterfallStudio
+              stress={waterfallStress}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+          </div>
         </section>
-        <section id="validation" className="workspace-section">
+        <section
+          id="validation"
+          className="workspace-section"
+          hidden={view !== "validation"}
+        >
           <h2 className="workspace-heading">05 · Model validation</h2>
           <RegressionStudio />
         </section>
-        <section id="quant-engine" className="workspace-section">
+        <section
+          id="quant-engine"
+          className="workspace-section"
+          hidden={view !== "quant-engine"}
+        >
           <h2 className="workspace-heading">06 · Additional research tools</h2>
           <QuantLab
             symbol={symbol}
@@ -976,7 +1362,11 @@ export default function ResearchWorkspace() {
             addNote={(n) => setNotes((a) => [...a, n])}
           />
         </section>
-        <section id="notes" className="workspace-section">
+        <section
+          id="notes"
+          className="workspace-section"
+          hidden={view !== "notes"}
+        >
           <h2 className="workspace-heading">04 · Research notes</h2>
           <div className="research-card">
             <label className="slider-label">
@@ -1069,7 +1459,11 @@ export default function ResearchWorkspace() {
             </div>
           </div>
         </section>
-        <section id="governance" className="workspace-section">
+        <section
+          id="governance"
+          className="workspace-section"
+          hidden={view !== "governance"}
+        >
           <h2 className="workspace-heading">Research governance</h2>
           <div className="research-card">
             <h2>Model cards</h2>
@@ -1154,7 +1548,11 @@ export default function ResearchWorkspace() {
             </button>
           </div>
         </section>
-        <section id="timeline" className="workspace-section">
+        <section
+          id="timeline"
+          className="workspace-section"
+          hidden={view !== "timeline"}
+        >
           <h2 className="workspace-heading">05 · Research timeline</h2>
           <div className="research-card">
             <p>
@@ -1186,6 +1584,100 @@ export default function ResearchWorkspace() {
           Verify sources before making investment decisions.
         </footer>
       </main>
+      {noteNotice && (
+        <div className="workspace-toast" role="status">
+          <span>Note added to your report.</span>
+          <a href="#notes" onClick={() => setNoteNotice(false)}>
+            View report <ArrowRight size={15} />
+          </a>
+          <button
+            aria-label="Dismiss notification"
+            onClick={() => setNoteNotice(false)}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      <dialog
+        ref={palette}
+        className="workspace-dialog command-dialog"
+        aria-label="Search workspace"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) palette.current?.close();
+        }}
+      >
+        <div className="dialog-head">
+          <strong>Search workspace</strong>
+          <button
+            aria-label="Close search"
+            onClick={() => palette.current?.close()}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <label className="palette-input">
+          <SearchIcon size={19} />
+          <input
+            autoFocus
+            placeholder="Find a tool or workspace…"
+            value={paletteQuery}
+            onChange={(e) => setPaletteQuery(e.target.value)}
+          />
+        </label>
+        <div className="palette-results">
+          {destinations
+            .filter((d) =>
+              (d.label + " " + d.description)
+                .toLowerCase()
+                .includes(paletteQuery.toLowerCase()),
+            )
+            .map(({ id, label, icon: Icon }) => (
+              <a
+                key={id}
+                href={"#" + id}
+                onClick={() => palette.current?.close()}
+              >
+                <Icon size={17} />
+                {label}
+                <ArrowRight size={15} />
+              </a>
+            ))}
+          {!destinations.some((d) =>
+            (d.label + " " + d.description)
+              .toLowerCase()
+              .includes(paletteQuery.toLowerCase()),
+          ) && <p>No matching tools.</p>}
+        </div>
+      </dialog>
+      <dialog
+        ref={about}
+        className="workspace-dialog"
+        aria-label="About this project"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) about.current?.close();
+        }}
+      >
+        <div className="dialog-head">
+          <strong>About this project</strong>
+          <button
+            aria-label="Close about"
+            onClick={() => about.current?.close()}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <p>
+          Created by <strong>Aditya Kanth Manne</strong> as an independent
+          portfolio project in support of my application for the{" "}
+          <strong>KBRA 2027 Summer Intern – Quantitative Modeling</strong>{" "}
+          position in New York.
+        </p>
+        <p>
+          Explore corporate financial analysis, credit risk modeling,
+          forecasting and reproducible research. This project is independent and
+          has no affiliation with or endorsement from KBRA.
+        </p>
+      </dialog>
     </div>
   );
 }

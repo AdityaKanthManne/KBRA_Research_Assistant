@@ -375,6 +375,18 @@ export default function MonteCarloStudio({
           <p>Geometric Brownian motion · Seeded, browser-based computation</p>
         </div>
         <div className="studio-actions">
+          <button
+            className="studio-primary"
+            onClick={() => run()}
+            disabled={running}
+          >
+            <Play size={16} /> Run simulation
+          </button>
+          {running && (
+            <button onClick={cancel}>
+              <X size={16} /> Cancel
+            </button>
+          )}
           <label>
             Detail level{" "}
             <select
@@ -490,18 +502,6 @@ export default function MonteCarloStudio({
             </>
           )}
           <div className="studio-actions">
-            <button
-              className="studio-primary"
-              onClick={() => run()}
-              disabled={running}
-            >
-              <Play size={16} /> Run simulation
-            </button>
-            {running && (
-              <button onClick={cancel}>
-                <X size={16} /> Cancel
-              </button>
-            )}
             <button
               onClick={() =>
                 update("seed", crypto.getRandomValues(new Uint32Array(1))[0])

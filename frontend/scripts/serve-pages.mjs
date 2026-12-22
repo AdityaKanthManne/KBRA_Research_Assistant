@@ -13,6 +13,7 @@ const types = {
   ".json": "application/json",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".txt": "text/plain",
 };
@@ -41,6 +42,6 @@ createServer(async (req, res) => {
     res.writeHead(404);
     res.end("Not found");
   }
-}).listen(4173, "127.0.0.1", () =>
+}).listen(Number(process.env.PORT || 4173), "127.0.0.1", () =>
   console.log(`Static Pages preview: http://127.0.0.1:4173${basePath}/`),
 );

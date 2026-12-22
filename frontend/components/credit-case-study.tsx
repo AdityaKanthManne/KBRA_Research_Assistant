@@ -55,13 +55,13 @@ export default function CreditCaseStudy({
     [step, setStep] = useState(0);
   const worker = useRef<Worker | null>(null);
   useEffect(() => () => worker.current?.terminate(), []);
+  const traceDialog = useRef<HTMLDialogElement>(null);
+  const presentationDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!present) return;
-    const listener = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPresent(false);
-    };
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    if (trace) traceDialog.current?.showModal();
+  }, [trace]);
+  useEffect(() => {
+    if (present) presentationDialog.current?.showModal();
   }, [present]);
   const run = () => {
     worker.current?.terminate();
@@ -450,9 +450,7 @@ export default function CreditCaseStudy({
                   ? Math.min(1, s.p99 / (CASE_BALANCE * s.lgd))
                   : 0;
                 applyToWaterfall(realized, s.lgd, s.p99);
-                document
-                  .getElementById("waterfall-studio")
-                  ?.scrollIntoView({ behavior: "smooth" });
+                window.location.hash = "waterfall-studio";
               }}
             >
               Inspect p99 cash flow waterfall
@@ -479,9 +477,13 @@ export default function CreditCaseStudy({
         </>
       )}
       {trace && (
-        <aside
+        <dialog
+          ref={traceDialog}
           className="studio-panel trace-drawer"
-          role="dialog"
+          onCancel={() => setTrace(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTrace(null);
+          }}
           aria-label={"Calculation inspection: " + trace.name}
         >
           <button onClick={() => setTrace(null)}>Close inspection</button>
@@ -498,13 +500,13 @@ export default function CreditCaseStudy({
           >
             View source code
           </a>
-        </aside>
+        </dialog>
       )}
       {present && (
-        <div
+        <dialog
+          ref={presentationDialog}
           className="presentation-overlay"
-          role="dialog"
-          aria-modal="true"
+          onCancel={() => setPresent(false)}
           aria-label="Research presentation"
         >
           <div className="presentation-inner">
@@ -531,7 +533,7 @@ export default function CreditCaseStudy({
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </section>
   );

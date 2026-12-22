@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./workbench.css";
 import ResearchWorkspace from "@/components/research-workspace";
 export const metadata: Metadata = {
   title: "Credit Research Workbench",

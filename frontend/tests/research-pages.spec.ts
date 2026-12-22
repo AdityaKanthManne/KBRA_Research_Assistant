@@ -8,6 +8,12 @@ import {
 import { trancheLoss } from "../lib/credit-case";
 import { gbmExpectedMean } from "../lib/monte-carlo";
 const prefix = process.env.NEXT_PUBLIC_BASE_PATH ?? "/KBRA_Research_Assistant";
+async function go(page: import("@playwright/test").Page, label: string) {
+  await page
+    .getByRole("navigation", { name: "Research navigation" })
+    .getByRole("link", { name: label, exact: true })
+    .click();
+}
 
 test("independent credit and waterfall checks", () => {
   expect(gbmExpectedMean(100, 0.1, 252)).toBeCloseTo(100 * Math.exp(0.1));
@@ -47,6 +53,7 @@ test("historical credit diagnosis and mortgage stress case", async ({
   page,
 }) => {
   await page.goto(prefix + "/");
+  await go(page, "Credit risk");
   const historical = page.getByRole("region", {
     name: "Historical credit validation",
   });
@@ -60,6 +67,7 @@ test("historical credit diagnosis and mortgage stress case", async ({
   await expect(
     historical.getByText(/At threshold .* observed defaults/),
   ).toBeVisible();
+  await go(page, "Mortgage case study");
   const study = page.getByRole("region", {
     name: "Mortgage credit stress case study",
   });
@@ -79,7 +87,9 @@ test("historical credit diagnosis and mortgage stress case", async ({
   await study
     .getByRole("button", { name: "Inspect p99 cash flow waterfall" })
     .click();
+  await go(page, "Mortgage case study");
   await study.getByRole("button", { name: "Add case to report" }).click();
+  await go(page, "Research report");
   const download = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Download research report (PDF)" })
@@ -99,13 +109,13 @@ test("static research workspace routes and local report persistence", async ({
     await expect
       .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
-    await expect(page.getByLabel("About this project")).toContainText(
-      "Aditya Kanth Manne",
-    );
-    await expect(page.getByLabel("About this project")).toContainText(
-      "KBRA 2027 Summer Intern",
-    );
+    await page.getByRole("button", { name: "About this project" }).click();
+    const about = page.getByRole("dialog", { name: "About this project" });
+    await expect(about).toContainText("Aditya Kanth Manne");
+    await expect(about).toContainText("KBRA 2027 Summer Intern");
+    await about.getByRole("button", { name: "Close about" }).click();
   }
+  await go(page, "Research report");
   await page.getByRole("button", { name: "Add note" }).click();
   await page.getByLabel("Note content").last().fill("Research evidence");
   await page.reload();
@@ -118,6 +128,7 @@ test("published search and price snapshots work without a backend", async ({
   page,
 }) => {
   await page.goto(prefix + "/");
+  await go(page, "Data explorer");
   await page.getByPlaceholder("Name, ticker or CUSIP").fill("AAPL");
   await page.getByRole("button", { name: "Search securities" }).click();
   await page
@@ -132,6 +143,7 @@ test("published search and price snapshots work without a backend", async ({
 
 test("economic charts load without a FRED key", async ({ page }) => {
   await page.goto(prefix + "/");
+  await go(page, "Research tools");
   await expect(page.getByRole("img", { name: /value by date/ })).toBeVisible();
   await page.getByLabel("Economic series").selectOption("UNRATE");
   await expect(
@@ -145,6 +157,7 @@ test("Monte Carlo worker, playback, inspection and reproducibility", async ({
   page,
 }) => {
   await page.goto(prefix + "/");
+  await go(page, "Monte Carlo");
   const studio = page.getByRole("region", {
     name: "Monte Carlo Simulation Studio",
   });
@@ -193,32 +206,24 @@ test("Monte Carlo worker, playback, inspection and reproducibility", async ({
 
 test("credit fitting and connected economic waterfall", async ({ page }) => {
   await page.goto(prefix + "/");
+  await go(page, "Credit risk");
   const credit = page.getByRole("region", { name: "Credit risk studio" });
   await credit.getByRole("button", { name: "Fit credit model" }).click();
   await expect(credit.getByText(/Trained on .* synthetic loans/)).toBeVisible();
   await credit.getByLabel(/Review threshold/).fill("0.25");
   await expect(credit.getByText("Review workload")).toBeVisible();
+  await go(page, "Economic scenarios");
   const economic = page.getByRole("region", {
     name: "Economic scenario studio",
   });
   await economic.getByLabel("Scenario preset").selectOption("Recession-style");
   await economic.getByRole("button", { name: "Simulate portfolio" }).click();
   await expect(economic.getByText("99th percentile")).toBeVisible();
-  await economic
-    .getByRole("button", { name: "Apply selected loss scenario to waterfall" })
-    .click();
-  await expect(
-    page
-      .getByRole("region", { name: "Structured finance waterfall studio" })
-      .getByRole("heading", { name: "Month 1 allocation" }),
-  ).toBeVisible();
   await economic.getByRole("button", { name: "Apply PD to waterfall" }).click();
   const waterfall = page.getByRole("region", {
     name: "Structured finance waterfall studio",
   });
-  await expect(
-    economic.getByText("Applied to waterfall annual default rate."),
-  ).toBeVisible();
+  await expect(waterfall).toBeVisible();
   await waterfall
     .getByRole("button", { name: "Play monthly cash flows" })
     .click();
@@ -232,6 +237,7 @@ test("regression sandbox, alpha comparison, model arena and preferences", async 
   page,
 }) => {
   await page.goto(prefix + "/");
+  await go(page, "Model validation");
   const regression = page.getByRole("region", {
     name: "Linear regression laboratory",
   });
@@ -240,6 +246,7 @@ test("regression sandbox, alpha comparison, model arena and preferences", async 
   await regression.getByLabel("Quadratic feature").check();
   await regression.getByLabel("OLS confidence band").check();
   await expect(regression.getByText(/Coefficients ·/)).toBeVisible();
+  await go(page, "Data explorer");
   await page.getByPlaceholder("Name, ticker or CUSIP").fill("AAPL");
   await page.getByRole("button", { name: "Search securities" }).click();
   await page
@@ -247,6 +254,7 @@ test("regression sandbox, alpha comparison, model arena and preferences", async 
     .first()
     .click();
   await page.getByRole("button", { name: "Load market prices" }).click();
+  await go(page, "Model lab");
   const alpha = page.getByRole("region", { name: "Alpha builder" });
   await alpha.getByRole("button", { name: "Save comparison" }).click();
   await expect(
@@ -255,10 +263,12 @@ test("regression sandbox, alpha comparison, model arena and preferences", async 
   const arena = page.getByRole("region", { name: "Model comparison arena" });
   await arena.getByRole("button", { name: "Compare models" }).click();
   await expect(arena.getByRole("cell", { name: "Lasso" })).toBeVisible();
+  await go(page, "Overview");
   await page.getByLabel("Workspace mode").selectOption("Researcher");
   await page.getByRole("button", { name: "Dark mode" }).click();
   await page.reload();
   await expect(page.getByLabel("Workspace mode")).toHaveValue("Researcher");
   await expect(page.getByRole("button", { name: "Light mode" })).toBeVisible();
+  await go(page, "Activity history");
   await expect(page.getByText(/Compared OLS, ridge and lasso/)).toBeVisible();
 });

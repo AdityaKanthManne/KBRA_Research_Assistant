@@ -24,6 +24,10 @@ The workspace also includes a draggable regression sandbox, an alpha signal buil
 
 The economic sensitivities and portfolio assumptions are illustrative. The model arena currently covers linear models. It does not implement random forests, gradient boosting, ARIMA or GARCH.
 
+## Workspace navigation
+
+The dashboard opens focused workspaces for the mortgage case, data explorer, model lab, credit risk, economic scenarios, Monte Carlo, waterfall, validation, reports and governance. Use **Search tools** or **Cmd/Ctrl + K** to jump between them. Results and notes remain available as you navigate. The header provides appearance settings, project information and a full HTML workspace export.
+
 ## What works
 
 - **Overview:** calculated company snapshot, illustrative loss comparison, saved experiments and guided demo.
