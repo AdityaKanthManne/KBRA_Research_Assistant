@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Chart from "./chart";
+import MortgageEvidence from "./mortgage-evidence";
 import {
   DataExplorer,
   DealExplorer,
@@ -730,44 +731,90 @@ export default function MortgageResearchLab({
       className="research-card mortgage-lab"
       aria-label="Mortgage research laboratory"
     >
-      <div className="studio-heading">
-        <div>
-          <div className="research-kicker">FLAGSHIP QUANTITATIVE RESEARCH</div>
-          <h2>{REPORT_TITLE}</h2>
-          <p>
-            How do changes in macroeconomic conditions affect borrower default
-            probabilities, portfolio credit losses and structured finance
-            resilience?
-          </p>
+      <div className="lab-heading">
+        <div className="evidence-eyebrow">
+          Credit research / {tab === "Overview" ? "Research brief" : tab}
         </div>
-        <button
-          className="studio-primary"
-          disabled={training}
-          onClick={() => startTraining()}
-        >
-          {training
-            ? "Fitting research models…"
-            : trained
-              ? "Refit research models"
-              : "Launch mortgage research"}
-        </button>
+        <h1>
+          {
+            (
+              {
+                Overview: "Mortgage credit research",
+                Research: "Research design",
+                Data: "Data and provenance",
+                Modeling: "Model evaluation",
+                Simulation: "Stress simulation",
+                "Structured finance": "Cash flow waterfall",
+                Validation: "Independent validation",
+                Experiments: "Experiment history",
+                Reports: "Research reports",
+                Reviewer: "Model review",
+              } as Record<LabTab, string>
+            )[tab]
+          }
+        </h1>
+        <p>
+          {tab === "Overview"
+            ? "Historical evidence, model evaluation and a separate mortgage stress laboratory."
+            : "Follow the research workflow in the navigation to review the evidence and assumptions."}
+        </p>
       </div>
-      <div
-        className="lab-tabs"
-        role="tablist"
-        aria-label="Mortgage research modules"
-      >
-        {LAB_TABS.map((t) => (
+      {tab === "Overview" && <MortgageEvidence section="brief" />}
+      {tab === "Research" && <MortgageEvidence section="method" />}
+      {tab === "Data" && <MortgageEvidence section="data" />}
+      {tab === "Modeling" && <MortgageEvidence section="models" />}
+      {tab === "Overview" && (
+        <div className="scenario-intro">
+          <div>
+            <div className="evidence-eyebrow">Separate scenario laboratory</div>
+            <h3>{REPORT_TITLE}</h3>
+            <p>
+              Explore an illustrative $500M mortgage portfolio using synthetic
+              borrower data and assumed stress transmission.
+            </p>
+          </div>
           <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
+            className="studio-primary"
+            disabled={training}
+            onClick={() => startTraining()}
           >
-            {t}
+            {training
+              ? "Fitting research models…"
+              : trained
+                ? "Refit research models"
+                : "Launch mortgage research"}
           </button>
-        ))}
-      </div>
+        </div>
+      )}
+      {tab !== "Overview" &&
+        !trained &&
+        [
+          "Data",
+          "Modeling",
+          "Simulation",
+          "Structured finance",
+          "Validation",
+          "Experiments",
+          "Reports",
+          "Reviewer",
+        ].includes(tab) && (
+          <div className="scenario-intro">
+            <div>
+              <b>Synthetic scenario laboratory</b>
+              <p>
+                Launch the separate portfolio to inspect borrower-level models
+                and stress results.
+              </p>
+            </div>
+            <button
+              className="studio-primary"
+              disabled={training}
+              onClick={() => startTraining()}
+            >
+              Launch mortgage research
+            </button>
+          </div>
+        )}
       {(training || simulating) && (
         <div className="studio-monitor" role="status">
           <strong>{training ? stage : "Simulating correlated defaults"}</strong>
@@ -1777,6 +1824,17 @@ export default function MortgageResearchLab({
           </p>
         </div>
       )}
+      <div className="workflow-next">
+        <span>Workflow step {LAB_TABS.indexOf(tab)+1} of {LAB_TABS.length}</span>
+        {tab !== "Reviewer" && <button onClick={()=>{
+          setTab(LAB_TABS[LAB_TABS.indexOf(tab)+1]);
+          document.getElementById("mortgage-lab")?.scrollIntoView({behavior:"smooth"});
+        }}>Next · {({
+          Overview:"Study design",Research:"Data & sources",Data:"Model evaluation",
+          Modeling:"Stress simulation",Simulation:"Cash flow waterfall","Structured finance":"Validation checks",
+          Validation:"Experiment history",Experiments:"Research reports",Reports:"Model review",Reviewer:"Research brief",
+        } as Record<LabTab,string>)[tab]}</button>}
+      </div>
       {trace && (
         <aside
           className="studio-panel trace-drawer"

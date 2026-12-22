@@ -81,6 +81,18 @@ const initial: Note[] = [
   },
 ];
 type ActivityEntry = { id: string; time: string; action: string };
+const workflowLabels: Record<LabTab, string> = {
+  Overview: "Research brief",
+  Research: "Study design",
+  Data: "Data & sources",
+  Modeling: "Model evaluation",
+  Simulation: "Stress simulation",
+  "Structured finance": "Cash flow waterfall",
+  Validation: "Validation checks",
+  Experiments: "Experiment history",
+  Reports: "Research reports",
+  Reviewer: "Model review",
+};
 export default function ResearchWorkspace() {
   const [mode, setMode] = useState<"Presentation" | "Analyst" | "Researcher">(
     "Analyst",
@@ -369,7 +381,7 @@ export default function ResearchWorkspace() {
   return (
     <div className="research-app" ref={workspaceRef}>
       <header className="research-header">
-        <a href="#data" className="research-brand">
+        <a href="#mortgage-lab" className="research-brand" onClick={()=>setLabTab("Overview")}>
           <img
             className="kbra-logo"
             src={`${BASE_PATH}/kbra.webp`}
@@ -416,19 +428,80 @@ export default function ResearchWorkspace() {
         >
           {collapsed ? "☰" : "☰ Research workspace"}
         </button>
-        {LAB_TABS.map((tab, i) => (
-          <button
-            key={tab}
-            title={tab}
-            aria-current={labTab === tab ? "page" : undefined}
-            onClick={() => navigateLab(tab)}
-          >
-            {collapsed ? String(i + 1).padStart(2, "0") : tab}
-          </button>
-        ))}
-        <a href="#models" title="Additional tools">
-          {collapsed ? "11" : "Additional tools"}
-        </a>
+        <div
+          role="tablist"
+          aria-label="Mortgage research workflow"
+          aria-orientation="vertical"
+          className="workflow-nav"
+        >
+          {(
+            [
+              ["Evidence", LAB_TABS.slice(0, 3)],
+              ["Analysis", LAB_TABS.slice(3, 6)],
+              ["Review", LAB_TABS.slice(6)],
+            ] as const
+          ).map(([group, tabs]) => (
+            <div className="workflow-group" key={group}>
+              {!collapsed && (
+                <div className="workflow-group-label">{group}</div>
+              )}
+              {tabs.map((tab) => (
+                <button
+                  key={tab}
+                  id={"workflow-" + tab.replaceAll(" ", "-")}
+                  role="tab"
+                  aria-selected={labTab === tab}
+                  aria-label={workflowLabels[tab]}
+                  tabIndex={labTab === tab ? 0 : -1}
+                  aria-controls="mortgage-lab"
+                  title={workflowLabels[tab]}
+                  onClick={() => navigateLab(tab)}
+                  onKeyDown={(e) => {
+                    if (
+                      !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
+                    )
+                      return;
+                    e.preventDefault();
+                    const index = LAB_TABS.indexOf(tab);
+                    const next =
+                      LAB_TABS[
+                        e.key === "Home"
+                          ? 0
+                          : e.key === "End"
+                            ? LAB_TABS.length - 1
+                            : (index +
+                                (e.key === "ArrowDown" ? 1 : -1) +
+                                LAB_TABS.length) %
+                              LAB_TABS.length
+                      ];
+                    navigateLab(next);
+                    document
+                      .getElementById("workflow-" + next.replaceAll(" ", "-"))
+                      ?.focus();
+                  }}
+                >
+                  {collapsed
+                    ? String(LAB_TABS.indexOf(tab) + 1).padStart(2, "0")
+                    : workflowLabels[tab]}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+        <button
+          title="Additional tools"
+          onClick={() => {
+            const panel = document.getElementById(
+              "additional-tools",
+            ) as HTMLDetailsElement | null;
+            if (panel) {
+              panel.open = true;
+              panel.scrollIntoView({ behavior: "smooth" });
+            }
+          }}
+        >
+          {collapsed ? "+" : "Additional tools"}
+        </button>
         <a href="#about-project" title="About">
           {collapsed ? "12" : "About"}
         </a>
@@ -438,12 +511,6 @@ export default function ResearchWorkspace() {
           "research-main " + (collapsed ? "sidebar-collapsed-main" : "")
         }
       >
-        <div className="research-kicker">INVESTMENT RESEARCH WORKSPACE</div>
-        <h1>Mortgage credit research</h1>
-        <p className="research-sub">
-          Explore how economic stress propagates through mortgage defaults,
-          portfolio losses and structured finance.
-        </p>
         <div className="studio-actions workspace-preferences">
           <button
             onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
@@ -501,491 +568,348 @@ export default function ResearchWorkspace() {
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <details className="studio-explanation">
-          <summary>Previous mortgage case study</summary>
-          <CreditCaseStudy
-            applyToWaterfall={(pd, lgd, targetLoss) =>
-              setWaterfallStress((s) => ({
-                pd,
-                lgd,
-                targetLoss,
-                balance: 500000000,
-                run: (s?.run || 0) + 1,
-              }))
-            }
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-            onRun={record}
-            launchHistorical={() =>
-              document
-                .getElementById("historical-credit")
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          />
-        </details>
-        <section id="data" className="workspace-section">
-          <h2 className="workspace-heading">01 · Load data</h2>
-          {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
-            <div className="project-credit" role="note">
-              <div className="project-credit-line" aria-hidden="true" />
-              <div>
-                <strong>GitHub Pages data mode</strong>
-                <p>
-                  US listings and selected bond identifiers come from published
-                  snapshots. Treasury searches use live US Treasury data. Price
-                  histories are available for selected symbols. Other securities
-                  can be imported by CSV.
-                </p>
-              </div>
-            </div>
-          )}
-          <section className="research-card">
-            <h2>Find a security</h2>
-            <form
-              className="research-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void search();
-              }}
-            >
-              <input
-                placeholder="Name, ticker or CUSIP"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                required
-              />
-              <select
-                aria-label="Asset class"
-                value={kind}
-                onChange={(e) => setKind(e.target.value)}
-              >
-                <option value="all">All assets</option>
-                <option value="stock">Stocks</option>
-                <option value="etf">ETFs</option>
-                <option value="corporate">Corporate bonds</option>
-                <option value="municipal">Municipal bonds</option>
-                <option value="government">Government bonds</option>
-                <option value="treasury">US Treasuries</option>
-              </select>
-              <button disabled={busy}>
-                <Search size={16} /> Search securities
-              </button>
-            </form>
-            {results.map((s) => (
-              <button
-                className="security-result"
-                key={s.id || s.cik || s.ticker}
-                onClick={() => void load(s)}
-              >
-                {s.ticker} · {s.name}{" "}
-                {s.type && (
-                  <small>
-                    {s.type} {s.source ? "· " + s.source : ""}
-                  </small>
-                )}{" "}
-                <ArrowRight size={15} />
-              </button>
-            ))}
-            <small>
-              Search stocks and ETFs by name or ticker, and bonds by issuer or
-              identifier. Sources include SEC, Yahoo Finance, OpenFIGI and US
-              Treasury Fiscal Data.
-            </small>
-          </section>
-          {symbol && (
-            <section className="research-card">
-              <div className="research-row">
-                <h2>
-                  {filing?.name || symbol} · {symbol}
-                </h2>
-                {!selected?.source && (
-                  <button onClick={() => void market()} disabled={busy}>
-                    Load market prices
-                  </button>
-                )}
-              </div>
-              {selected?.source && (
+        <details
+          id="additional-tools"
+          className="additional-tools studio-explanation"
+        >
+          <summary>Additional research tools</summary>
+          <details className="studio-explanation">
+            <summary>Previous mortgage case study</summary>
+            <CreditCaseStudy
+              applyToWaterfall={(pd, lgd, targetLoss) =>
+                setWaterfallStress((s) => ({
+                  pd,
+                  lgd,
+                  targetLoss,
+                  balance: 500000000,
+                  run: (s?.run || 0) + 1,
+                }))
+              }
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+              onRun={record}
+              launchHistorical={() =>
+                document
+                  .getElementById("historical-credit")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            />
+          </details>
+          <section id="data" className="workspace-section">
+            <h2 className="workspace-heading">01 · Load data</h2>
+            {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (
+              <div className="project-credit" role="note">
+                <div className="project-credit-line" aria-hidden="true" />
                 <div>
+                  <strong>GitHub Pages data mode</strong>
                   <p>
-                    Source: {selected.source}. Fixed-income identifiers are
-                    reference data. Auction yields are not live secondary-market
-                    quotes.
+                    US listings and selected bond identifiers come from
+                    published snapshots. Treasury searches use live US Treasury
+                    data. Price histories are available for selected symbols.
+                    Other securities can be imported by CSV.
                   </p>
-                  {Object.entries(selected.details || {})
-                    .filter(([, v]) => v && v !== "null")
-                    .map(([k, v]) => (
-                      <p key={k}>
-                        {k.replaceAll("_", " ")} · {v}
-                      </p>
-                    ))}
-                  {selected.source_url && (
-                    <a
-                      href={selected.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View source ↗
-                    </a>
-                  )}
-                  <button
-                    onClick={() =>
-                      setNotes((n) => [
-                        ...n,
-                        {
-                          id: crypto.randomUUID(),
-                          title: selected.name,
-                          body: `${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(
-                            selected.details || {},
-                          )
-                            .filter(([, v]) => v && v !== "null")
-                            .map(([k, v]) => k + ": " + v)
-                            .join("; ")}`,
-                        },
-                      ])
-                    }
-                  >
-                    Add security to notes
-                  </button>
                 </div>
-              )}
-              {STATIC_DEMO &&
-                !process.env.NEXT_PUBLIC_RESEARCH_API_URL &&
-                !selected?.source &&
-                !filing && (
-                  <p>
-                    Financial statements are available for issuers with
-                    published SEC snapshots.{" "}
-                    <a
-                      href={
-                        "https://www.sec.gov/edgar/search/#/q=" +
-                        encodeURIComponent(symbol)
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Search SEC filings ↗
-                    </a>
-                  </p>
-                )}
-              {filing && (
-                <>
-                  <div className="research-row">
-                    <h3>Financial statements</h3>
-                    {(["annual", "quarterly"] as const).map((p) => (
-                      <button
-                        className={period === p ? "selected" : ""}
-                        key={p}
-                        onClick={() => setPeriod(p)}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Metric</th>
-                          {[...new Set(facts.map((f) => f.end))]
-                            .sort()
-                            .slice(-5)
-                            .map((d) => (
-                              <th key={d}>{d}</th>
-                            ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {keys.map((k, i) => (
-                          <tr key={k}>
-                            <td>{names[i]}</td>
-                            {[...new Set(facts.map((f) => f.end))]
-                              .sort()
-                              .slice(-5)
-                              .map((d) => {
-                                const f = facts.find(
-                                  (f) => f.metric === k && f.end === d,
-                                );
-                                return (
-                                  <td key={d}>
-                                    {f ? (
-                                      <button
-                                        onClick={() => addFact(f)}
-                                        title="Add sourced fact to notes"
-                                      >
-                                        {(f.value / 1e6).toLocaleString()} +
-                                      </button>
-                                    ) : (
-                                      "—"
-                                    )}
-                                  </td>
-                                );
-                              })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <small>
-                    USD millions. Select a value to add its filing reference to
-                    your notes.
-                  </small>
-                  <div className="research-metrics">
-                    {[
-                      [
-                        "Interest coverage",
-                        "operating_income",
-                        "interest_expense",
-                      ],
-                      [
-                        "Current ratio",
-                        "current_assets",
-                        "current_liabilities",
-                      ],
-                      ["Net margin", "net_income", "revenue"],
-                      ["Liabilities / assets", "liabilities", "assets"],
-                    ].map(([label, a, b]) => {
-                      const numerator = facts
-                          .filter((f) => f.metric === a)
-                          .at(-1),
-                        denominator = facts.find(
-                          (f) => f.metric === b && f.end === numerator?.end,
-                        );
-                      return (
-                        <div key={label}>
-                          <small>{label}</small>
-                          <strong>
-                            {numerator && denominator && denominator.value > 0
-                              ? label.includes("margin") ||
-                                label.includes("/ assets")
-                                ? percent(numerator.value / denominator.value)
-                                : (numerator.value / denominator.value).toFixed(
-                                    2,
-                                  ) + "×"
-                              : "—"}
-                          </strong>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-          <section className="research-card">
-            <h2>Financial statement import</h2>
-            <p>
-              Alternatively import a filing JSON with name, cik, annual and
-              quarterly arrays. Each fact needs metric, value, unit, end and
-              filed. Include source_url for provenance.
-            </p>
-            <label className="upload-label">
-              <Upload size={16} /> Import financial statements
-              <input
-                type="file"
-                accept=".json,application/json"
-                onChange={(e) => void importFiling(e.target.files?.[0])}
-              />
-            </label>
-          </section>
-          <section className="research-card">
-            <h2>Price data</h2>
-            <p>
-              Import adjusted closing prices for any stock, ETF or investment.
-              Supply the benchmark separately for alpha and beta.
-            </p>
-            <div className="research-row">
-              {[false, true].map((b) => (
-                <label className="upload-label" key={String(b)}>
-                  <Upload size={16} />
-                  {b ? "Import benchmark CSV" : "Import investment CSV"}
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    onChange={(e) => void importFile(e.target.files?.[0], b)}
-                  />
-                </label>
-              ))}
-            </div>
-            <small>
-              CSV columns: date, adjusted_close (or close). At least 60
-              observations.
-            </small>
-            {prices.length > 0 && (
-              <>
-                <small>
-                  Price history through {prices.at(-1)?.date}
-                  {STATIC_DEMO ? " · Published snapshot" : ""}
-                </small>
-                <Chart
-                  data={prices.slice(-252)}
-                  lines={["close"]}
-                  kind="line"
-                />
-                <a className="research-action" href="#models">
-                  Compare models <ArrowRight size={16} />
-                </a>
-              </>
+              </div>
             )}
-          </section>
-        </section>
-        <section id="models" className="workspace-section">
-          <h2 className="workspace-heading">02 · Model lab</h2>
-          <AlphaBuilder
-            prices={prices}
-            bench={bench}
-            symbol={symbol}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-          <ModelArena
-            prices={prices}
-            symbol={symbol}
-            onRun={record}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-          <div className="research-card">
-            <h2>Strategy comparison · {symbol || "No investment loaded"}</h2>
-            {!prices.length || !bench.length ? (
-              <p>
-                Load investment and benchmark prices above to compare
-                strategies.
-              </p>
-            ) : (
-              <>
-                <label className="slider-label">
-                  Evaluation window · {lookback} sessions
-                  <input
-                    type="range"
-                    min="30"
-                    max={Math.min(
-                      1000,
-                      Math.min(prices.length, bench.length) - 25,
+            <section className="research-card">
+              <h2>Find a security</h2>
+              <form
+                className="research-row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void search();
+                }}
+              >
+                <input
+                  placeholder="Name, ticker or CUSIP"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  required
+                />
+                <select
+                  aria-label="Asset class"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  <option value="all">All assets</option>
+                  <option value="stock">Stocks</option>
+                  <option value="etf">ETFs</option>
+                  <option value="corporate">Corporate bonds</option>
+                  <option value="municipal">Municipal bonds</option>
+                  <option value="government">Government bonds</option>
+                  <option value="treasury">US Treasuries</option>
+                </select>
+                <button disabled={busy}>
+                  <Search size={16} /> Search securities
+                </button>
+              </form>
+              {results.map((s) => (
+                <button
+                  className="security-result"
+                  key={s.id || s.cik || s.ticker}
+                  onClick={() => void load(s)}
+                >
+                  {s.ticker} · {s.name}{" "}
+                  {s.type && (
+                    <small>
+                      {s.type} {s.source ? "· " + s.source : ""}
+                    </small>
+                  )}{" "}
+                  <ArrowRight size={15} />
+                </button>
+              ))}
+              <small>
+                Search stocks and ETFs by name or ticker, and bonds by issuer or
+                identifier. Sources include SEC, Yahoo Finance, OpenFIGI and US
+                Treasury Fiscal Data.
+              </small>
+            </section>
+            {symbol && (
+              <section className="research-card">
+                <div className="research-row">
+                  <h2>
+                    {filing?.name || symbol} · {symbol}
+                  </h2>
+                  {!selected?.source && (
+                    <button onClick={() => void market()} disabled={busy}>
+                      Load market prices
+                    </button>
+                  )}
+                </div>
+                {selected?.source && (
+                  <div>
+                    <p>
+                      Source: {selected.source}. Fixed-income identifiers are
+                      reference data. Auction yields are not live
+                      secondary-market quotes.
+                    </p>
+                    {Object.entries(selected.details || {})
+                      .filter(([, v]) => v && v !== "null")
+                      .map(([k, v]) => (
+                        <p key={k}>
+                          {k.replaceAll("_", " ")} · {v}
+                        </p>
+                      ))}
+                    {selected.source_url && (
+                      <a
+                        href={selected.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        View source ↗
+                      </a>
                     )}
-                    value={Math.min(
-                      lookback,
-                      Math.min(prices.length, bench.length) - 25,
-                    )}
-                    onChange={(e) => setLookback(+e.target.value)}
-                  />
-                </label>
-                <label className="slider-label">
-                  Signal lookback · {signalWindow} sessions
-                  <input
-                    type="range"
-                    min="5"
-                    max="60"
-                    value={signalWindow}
-                    onChange={(e) => setSignalWindow(+e.target.value)}
-                  />
-                </label>
-                <label className="slider-label">
-                  Risk penalty · {risk.toFixed(1)}
-                  <input
-                    type="range"
-                    min="0"
-                    max="5"
-                    step=".1"
-                    value={risk}
-                    onChange={(e) => setRisk(+e.target.value)}
-                  />
-                </label>
-                {modelError && <p>{modelError}</p>}
-                {models.length > 0 && (
+                    <button
+                      onClick={() =>
+                        setNotes((n) => [
+                          ...n,
+                          {
+                            id: crypto.randomUUID(),
+                            title: selected.name,
+                            body: `${selected.ticker} · ${selected.type}. Source: ${selected.source}. ${Object.entries(
+                              selected.details || {},
+                            )
+                              .filter(([, v]) => v && v !== "null")
+                              .map(([k, v]) => k + ": " + v)
+                              .join("; ")}`,
+                          },
+                        ])
+                      }
+                    >
+                      Add security to notes
+                    </button>
+                  </div>
+                )}
+                {STATIC_DEMO &&
+                  !process.env.NEXT_PUBLIC_RESEARCH_API_URL &&
+                  !selected?.source &&
+                  !filing && (
+                    <p>
+                      Financial statements are available for issuers with
+                      published SEC snapshots.{" "}
+                      <a
+                        href={
+                          "https://www.sec.gov/edgar/search/#/q=" +
+                          encodeURIComponent(symbol)
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Search SEC filings ↗
+                      </a>
+                    </p>
+                  )}
+                {filing && (
                   <>
-                    <Chart
-                      data={models[0].points.map((p, i) => ({
-                        date: p.date,
-                        ...Object.fromEntries(
-                          models.map((m) => [m.name, m.points[i].value]),
-                        ),
-                      }))}
-                      lines={models.map((m) => m.name)}
-                      kind="line"
-                    />
+                    <div className="research-row">
+                      <h3>Financial statements</h3>
+                      {(["annual", "quarterly"] as const).map((p) => (
+                        <button
+                          className={period === p ? "selected" : ""}
+                          key={p}
+                          onClick={() => setPeriod(p)}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
                     <div className="table-scroll">
                       <table>
                         <thead>
                           <tr>
-                            {[
-                              "Model",
-                              "Alpha / yr",
-                              "Beta",
-                              "Return / yr",
-                              "Volatility",
-                              "Risk score",
-                              "",
-                            ].map((k) => (
-                              <th key={k}>{k}</th>
-                            ))}
+                            <th>Metric</th>
+                            {[...new Set(facts.map((f) => f.end))]
+                              .sort()
+                              .slice(-5)
+                              .map((d) => (
+                                <th key={d}>{d}</th>
+                              ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {models.map((m) => (
-                            <tr key={m.name}>
-                              <td>{m.name}</td>
-                              <td>{percent(m.alpha)}</td>
-                              <td>{m.beta?.toFixed(2) || "—"}</td>
-                              <td>{percent(m.annualReturn)}</td>
-                              <td>{percent(m.volatility)}</td>
-                              <td>{percent(m.score)}</td>
-                              <td>
-                                <button onClick={() => addModel(m)}>
-                                  Add note
-                                </button>
-                              </td>
+                          {keys.map((k, i) => (
+                            <tr key={k}>
+                              <td>{names[i]}</td>
+                              {[...new Set(facts.map((f) => f.end))]
+                                .sort()
+                                .slice(-5)
+                                .map((d) => {
+                                  const f = facts.find(
+                                    (f) => f.metric === k && f.end === d,
+                                  );
+                                  return (
+                                    <td key={d}>
+                                      {f ? (
+                                        <button
+                                          onClick={() => addFact(f)}
+                                          title="Add sourced fact to notes"
+                                        >
+                                          {(f.value / 1e6).toLocaleString()} +
+                                        </button>
+                                      ) : (
+                                        "—"
+                                      )}
+                                    </td>
+                                  );
+                                })}
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
                     <small>
-                      Alpha is annualized mean daily excess after benchmark beta
-                      adjustment, with zero risk-free rate. Strategies use
-                      prior-session signals, gross of costs. Risk score =
-                      annualized return − penalty × volatility. In-sample
-                      comparisons are exploratory.
+                      USD millions. Select a value to add its filing reference
+                      to your notes.
                     </small>
+                    <div className="research-metrics">
+                      {[
+                        [
+                          "Interest coverage",
+                          "operating_income",
+                          "interest_expense",
+                        ],
+                        [
+                          "Current ratio",
+                          "current_assets",
+                          "current_liabilities",
+                        ],
+                        ["Net margin", "net_income", "revenue"],
+                        ["Liabilities / assets", "liabilities", "assets"],
+                      ].map(([label, a, b]) => {
+                        const numerator = facts
+                            .filter((f) => f.metric === a)
+                            .at(-1),
+                          denominator = facts.find(
+                            (f) => f.metric === b && f.end === numerator?.end,
+                          );
+                        return (
+                          <div key={label}>
+                            <small>{label}</small>
+                            <strong>
+                              {numerator && denominator && denominator.value > 0
+                                ? label.includes("margin") ||
+                                  label.includes("/ assets")
+                                  ? percent(numerator.value / denominator.value)
+                                  : (
+                                      numerator.value / denominator.value
+                                    ).toFixed(2) + "×"
+                                : "—"}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </>
                 )}
-              </>
+              </section>
             )}
-          </div>
-        </section>
-        <section id="credit-studios" className="workspace-section">
-          <h2 className="workspace-heading">03 · Credit research</h2>
-          <HistoricalCreditStudio
-            onRun={record}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-          <CreditStudio
-            onRun={record}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-        </section>
-        <section id="scenarios" className="workspace-section">
-          <h2 className="workspace-heading">04 · Scenarios and simulations</h2>
-          <EconomicScenarioStudio
-            onRun={record}
-            applyToWaterfall={(pd, lgd) =>
-              setWaterfallStress((s) => ({ pd, lgd, run: (s?.run || 0) + 1 }))
-            }
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-          <div id="simulations">
-            <MonteCarloStudio
-              onRun={record}
+            <section className="research-card">
+              <h2>Financial statement import</h2>
+              <p>
+                Alternatively import a filing JSON with name, cik, annual and
+                quarterly arrays. Each fact needs metric, value, unit, end and
+                filed. Include source_url for provenance.
+              </p>
+              <label className="upload-label">
+                <Upload size={16} /> Import financial statements
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => void importFiling(e.target.files?.[0])}
+                />
+              </label>
+            </section>
+            <section className="research-card">
+              <h2>Price data</h2>
+              <p>
+                Import adjusted closing prices for any stock, ETF or investment.
+                Supply the benchmark separately for alpha and beta.
+              </p>
+              <div className="research-row">
+                {[false, true].map((b) => (
+                  <label className="upload-label" key={String(b)}>
+                    <Upload size={16} />
+                    {b ? "Import benchmark CSV" : "Import investment CSV"}
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={(e) => void importFile(e.target.files?.[0], b)}
+                    />
+                  </label>
+                ))}
+              </div>
+              <small>
+                CSV columns: date, adjusted_close (or close). At least 60
+                observations.
+              </small>
+              {prices.length > 0 && (
+                <>
+                  <small>
+                    Price history through {prices.at(-1)?.date}
+                    {STATIC_DEMO ? " · Published snapshot" : ""}
+                  </small>
+                  <Chart
+                    data={prices.slice(-252)}
+                    lines={["close"]}
+                    kind="line"
+                  />
+                  <a className="research-action" href="#models">
+                    Compare models <ArrowRight size={16} />
+                  </a>
+                </>
+              )}
+            </section>
+          </section>
+          <section id="models" className="workspace-section">
+            <h2 className="workspace-heading">02 · Model lab</h2>
+            <AlphaBuilder
+              prices={prices}
+              bench={bench}
               symbol={symbol}
-              loadedPrice={prices.at(-1)?.close}
               addNote={(title, body) =>
                 setNotes((a) => [
                   ...a,
@@ -993,232 +917,414 @@ export default function ResearchWorkspace() {
                 ])
               }
             />
-          </div>
-          <WaterfallStudio
-            stress={waterfallStress}
-            addNote={(title, body) =>
-              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-            }
-          />
-        </section>
-        <section id="validation" className="workspace-section">
-          <h2 className="workspace-heading">05 · Model validation</h2>
-          <RegressionStudio />
-        </section>
-        <section id="quant-engine" className="workspace-section">
-          <h2 className="workspace-heading">06 · Additional research tools</h2>
-          <QuantLab
-            symbol={symbol}
-            prices={prices}
-            bench={bench}
-            filing={filing}
-            addNote={(n) => setNotes((a) => [...a, n])}
-          />
-        </section>
-        <section id="notes" className="workspace-section">
-          <h2 className="workspace-heading">04 · Research notes</h2>
-          <div className="research-card">
-            <label className="slider-label">
-              Workspace title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} />
-            </label>
-            <p>Drag notes to reorder them, or use the move buttons.</p>
-            {notes.map((n, i) => (
-              <article
-                className="note-card"
-                key={n.id}
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData("text/plain", n.id)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  move(e.dataTransfer.getData("text/plain"), n.id);
-                }}
-              >
-                <div className="research-row">
-                  <GripVertical size={17} />
-                  <input
-                    value={n.title}
-                    aria-label="Note title"
+            <ModelArena
+              prices={prices}
+              symbol={symbol}
+              onRun={record}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+            <div className="research-card">
+              <h2>Strategy comparison · {symbol || "No investment loaded"}</h2>
+              {!prices.length || !bench.length ? (
+                <p>
+                  Load investment and benchmark prices above to compare
+                  strategies.
+                </p>
+              ) : (
+                <>
+                  <label className="slider-label">
+                    Evaluation window · {lookback} sessions
+                    <input
+                      type="range"
+                      min="30"
+                      max={Math.min(
+                        1000,
+                        Math.min(prices.length, bench.length) - 25,
+                      )}
+                      value={Math.min(
+                        lookback,
+                        Math.min(prices.length, bench.length) - 25,
+                      )}
+                      onChange={(e) => setLookback(+e.target.value)}
+                    />
+                  </label>
+                  <label className="slider-label">
+                    Signal lookback · {signalWindow} sessions
+                    <input
+                      type="range"
+                      min="5"
+                      max="60"
+                      value={signalWindow}
+                      onChange={(e) => setSignalWindow(+e.target.value)}
+                    />
+                  </label>
+                  <label className="slider-label">
+                    Risk penalty · {risk.toFixed(1)}
+                    <input
+                      type="range"
+                      min="0"
+                      max="5"
+                      step=".1"
+                      value={risk}
+                      onChange={(e) => setRisk(+e.target.value)}
+                    />
+                  </label>
+                  {modelError && <p>{modelError}</p>}
+                  {models.length > 0 && (
+                    <>
+                      <Chart
+                        data={models[0].points.map((p, i) => ({
+                          date: p.date,
+                          ...Object.fromEntries(
+                            models.map((m) => [m.name, m.points[i].value]),
+                          ),
+                        }))}
+                        lines={models.map((m) => m.name)}
+                        kind="line"
+                      />
+                      <div className="table-scroll">
+                        <table>
+                          <thead>
+                            <tr>
+                              {[
+                                "Model",
+                                "Alpha / yr",
+                                "Beta",
+                                "Return / yr",
+                                "Volatility",
+                                "Risk score",
+                                "",
+                              ].map((k) => (
+                                <th key={k}>{k}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {models.map((m) => (
+                              <tr key={m.name}>
+                                <td>{m.name}</td>
+                                <td>{percent(m.alpha)}</td>
+                                <td>{m.beta?.toFixed(2) || "—"}</td>
+                                <td>{percent(m.annualReturn)}</td>
+                                <td>{percent(m.volatility)}</td>
+                                <td>{percent(m.score)}</td>
+                                <td>
+                                  <button onClick={() => addModel(m)}>
+                                    Add note
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <small>
+                        Alpha is annualized mean daily excess after benchmark
+                        beta adjustment, with zero risk-free rate. Strategies
+                        use prior-session signals, gross of costs. Risk score =
+                        annualized return − penalty × volatility. In-sample
+                        comparisons are exploratory.
+                      </small>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+          <section id="credit-studios" className="workspace-section">
+            <h2 className="workspace-heading">03 · Credit research</h2>
+            <HistoricalCreditStudio
+              onRun={record}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+            <CreditStudio
+              onRun={record}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+          </section>
+          <section id="scenarios" className="workspace-section">
+            <h2 className="workspace-heading">
+              04 · Scenarios and simulations
+            </h2>
+            <EconomicScenarioStudio
+              onRun={record}
+              applyToWaterfall={(pd, lgd) =>
+                setWaterfallStress((s) => ({ pd, lgd, run: (s?.run || 0) + 1 }))
+              }
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+            <div id="simulations">
+              <MonteCarloStudio
+                onRun={record}
+                symbol={symbol}
+                loadedPrice={prices.at(-1)?.close}
+                addNote={(title, body) =>
+                  setNotes((a) => [
+                    ...a,
+                    { id: crypto.randomUUID(), title, body },
+                  ])
+                }
+              />
+            </div>
+            <WaterfallStudio
+              stress={waterfallStress}
+              addNote={(title, body) =>
+                setNotes((a) => [
+                  ...a,
+                  { id: crypto.randomUUID(), title, body },
+                ])
+              }
+            />
+          </section>
+          <section id="validation" className="workspace-section">
+            <h2 className="workspace-heading">05 · Model validation</h2>
+            <RegressionStudio />
+          </section>
+          <section id="quant-engine" className="workspace-section">
+            <h2 className="workspace-heading">
+              06 · Additional research tools
+            </h2>
+            <QuantLab
+              symbol={symbol}
+              prices={prices}
+              bench={bench}
+              filing={filing}
+              addNote={(n) => setNotes((a) => [...a, n])}
+            />
+          </section>
+          <section id="notes" className="workspace-section">
+            <h2 className="workspace-heading">04 · Research notes</h2>
+            <div className="research-card">
+              <label className="slider-label">
+                Workspace title
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <p>Drag notes to reorder them, or use the move buttons.</p>
+              {notes.map((n, i) => (
+                <article
+                  className="note-card"
+                  key={n.id}
+                  draggable
+                  onDragStart={(e) =>
+                    e.dataTransfer.setData("text/plain", n.id)
+                  }
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    move(e.dataTransfer.getData("text/plain"), n.id);
+                  }}
+                >
+                  <div className="research-row">
+                    <GripVertical size={17} />
+                    <input
+                      value={n.title}
+                      aria-label="Note title"
+                      onChange={(e) =>
+                        setNotes((a) =>
+                          a.map((x) =>
+                            x.id === n.id ? { ...x, title: e.target.value } : x,
+                          ),
+                        )
+                      }
+                    />
+                    <button
+                      disabled={!i}
+                      onClick={() => move(n.id, notes[i - 1].id)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      disabled={i === notes.length - 1}
+                      onClick={() => move(n.id, notes[i + 1].id)}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      onClick={() =>
+                        setNotes((a) => a.filter((x) => x.id !== n.id))
+                      }
+                      aria-label="Delete note"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                  <textarea
+                    value={n.body}
+                    aria-label="Note content"
                     onChange={(e) =>
                       setNotes((a) =>
                         a.map((x) =>
-                          x.id === n.id ? { ...x, title: e.target.value } : x,
+                          x.id === n.id ? { ...x, body: e.target.value } : x,
                         ),
                       )
                     }
                   />
-                  <button
-                    disabled={!i}
-                    onClick={() => move(n.id, notes[i - 1].id)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    disabled={i === notes.length - 1}
-                    onClick={() => move(n.id, notes[i + 1].id)}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    onClick={() =>
-                      setNotes((a) => a.filter((x) => x.id !== n.id))
-                    }
-                    aria-label="Delete note"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-                <textarea
-                  value={n.body}
-                  aria-label="Note content"
-                  onChange={(e) =>
-                    setNotes((a) =>
-                      a.map((x) =>
-                        x.id === n.id ? { ...x, body: e.target.value } : x,
-                      ),
+                </article>
+              ))}
+              <div className="research-row">
+                <button
+                  onClick={() =>
+                    setNotes((n) => [
+                      ...n,
+                      { id: crypto.randomUUID(), title: "New note", body: "" },
+                    ])
+                  }
+                >
+                  <Plus size={16} /> Add note
+                </button>
+                <button onClick={() => void exportPage()}>
+                  <Download size={16} /> Download entire page
+                </button>
+                <button
+                  onClick={() =>
+                    void downloadResearchReport(title, symbol, notes).catch(
+                      () => setError("PDF export failed. Try again."),
                     )
                   }
-                />
-              </article>
-            ))}
-            <div className="research-row">
+                >
+                  <Download size={16} /> Download research report (PDF)
+                </button>
+              </div>
+            </div>
+          </section>
+          <section id="governance" className="workspace-section">
+            <h2 className="workspace-heading">Research governance</h2>
+            <div className="research-card">
+              <h2>Model cards</h2>
+              {[
+                [
+                  "Historical logistic regression",
+                  "Educational next-month card default classification",
+                  "UCI 2005 card cohort · random 60/20/20 split",
+                  "Single cohort, no out-of-time validation",
+                  "historical-credit-worker.ts",
+                ],
+                [
+                  "Geometric Brownian motion",
+                  "Conditional price-path exploration",
+                  "User assumptions · seeded simulation",
+                  "Constant drift and volatility; no jumps",
+                  "monte-carlo-worker.ts",
+                ],
+                [
+                  "Portfolio credit simulation",
+                  "Illustrative correlated loss stress",
+                  "Hypothetical equal exposures · Gaussian factor",
+                  "Fixed LGD and approximate conditional binomial defaults",
+                  "portfolio-stress-worker.ts",
+                ],
+                [
+                  "Cash flow waterfall",
+                  "Illustrative payment priority analysis",
+                  "User assumptions · monthly schedule",
+                  "Simplified amortization and coverage tests",
+                  "waterfall-studio.ts",
+                ],
+                [
+                  "Alpha signal builder",
+                  "Exploratory long/cash strategy testing",
+                  "Loaded daily asset and benchmark prices",
+                  "Holdout can be overfit; costs are simplified",
+                  "alpha-builder.ts",
+                ],
+              ].map(([name, use, data, limit, file]) => (
+                <details className="studio-explanation" key={name}>
+                  <summary>{name} · v1</summary>
+                  <p>Intended use · {use}</p>
+                  <p>Data · {data}</p>
+                  <p>Limitations · {limit}</p>
+                  <p>
+                    Validation · Educational diagnostics and browser tests.
+                    Independent production validation required.
+                  </p>
+                  <p>
+                    Reproduce by opening the corresponding studio and using the
+                    recorded inputs and seed where applicable.
+                  </p>
+                  <a
+                    href={`https://github.com/AdityaKanthManne/KBRA_Research_Assistant/blob/main/frontend/lib/${file}`}
+                  >
+                    Method implementation
+                  </a>
+                </details>
+              ))}
+              <h2>AI-assisted calculation review</h2>
+              <p>
+                The earlier convergence chart used the starting price as its
+                analytical reference. For nonzero drift, the GBM expectation is
+                S₀ × exp(μT). The chart now uses that expression and displays a
+                sampling interval.
+              </p>
+              <p>
+                Verification · Compare the simulated mean with the analytical
+                expectation in the Monte Carlo studio. The interval is
+                approximate and does not guarantee coverage.
+              </p>
+              <a href="#simulations">Inspect Monte Carlo validation</a>
               <button
-                onClick={() =>
-                  setNotes((n) => [
-                    ...n,
-                    { id: crypto.randomUUID(), title: "New note", body: "" },
-                  ])
-                }
+                disabled={reviewed}
+                onClick={() => {
+                  setReviewed(true);
+                  record("Analyst acknowledged GBM reference correction");
+                }}
               >
-                <Plus size={16} /> Add note
-              </button>
-              <button onClick={() => void exportPage()}>
-                <Download size={16} /> Download entire page
-              </button>
-              <button
-                onClick={() =>
-                  void downloadResearchReport(title, symbol, notes).catch(() =>
-                    setError("PDF export failed. Try again."),
-                  )
-                }
-              >
-                <Download size={16} /> Download research report (PDF)
+                {reviewed ? "Review acknowledged" : "Acknowledge review"}
               </button>
             </div>
-          </div>
-        </section>
-        <section id="governance" className="workspace-section">
-          <h2 className="workspace-heading">Research governance</h2>
-          <div className="research-card">
-            <h2>Model cards</h2>
-            {[
-              [
-                "Historical logistic regression",
-                "Educational next-month card default classification",
-                "UCI 2005 card cohort · random 60/20/20 split",
-                "Single cohort, no out-of-time validation",
-                "historical-credit-worker.ts",
-              ],
-              [
-                "Geometric Brownian motion",
-                "Conditional price-path exploration",
-                "User assumptions · seeded simulation",
-                "Constant drift and volatility; no jumps",
-                "monte-carlo-worker.ts",
-              ],
-              [
-                "Portfolio credit simulation",
-                "Illustrative correlated loss stress",
-                "Hypothetical equal exposures · Gaussian factor",
-                "Fixed LGD and approximate conditional binomial defaults",
-                "portfolio-stress-worker.ts",
-              ],
-              [
-                "Cash flow waterfall",
-                "Illustrative payment priority analysis",
-                "User assumptions · monthly schedule",
-                "Simplified amortization and coverage tests",
-                "waterfall-studio.ts",
-              ],
-              [
-                "Alpha signal builder",
-                "Exploratory long/cash strategy testing",
-                "Loaded daily asset and benchmark prices",
-                "Holdout can be overfit; costs are simplified",
-                "alpha-builder.ts",
-              ],
-            ].map(([name, use, data, limit, file]) => (
-              <details className="studio-explanation" key={name}>
-                <summary>{name} · v1</summary>
-                <p>Intended use · {use}</p>
-                <p>Data · {data}</p>
-                <p>Limitations · {limit}</p>
-                <p>
-                  Validation · Educational diagnostics and browser tests.
-                  Independent production validation required.
-                </p>
-                <p>
-                  Reproduce by opening the corresponding studio and using the
-                  recorded inputs and seed where applicable.
-                </p>
-                <a
-                  href={`https://github.com/AdityaKanthManne/KBRA_Research_Assistant/blob/main/frontend/lib/${file}`}
-                >
-                  Method implementation
-                </a>
-              </details>
-            ))}
-            <h2>AI-assisted calculation review</h2>
-            <p>
-              The earlier convergence chart used the starting price as its
-              analytical reference. For nonzero drift, the GBM expectation is S₀
-              × exp(μT). The chart now uses that expression and displays a
-              sampling interval.
-            </p>
-            <p>
-              Verification · Compare the simulated mean with the analytical
-              expectation in the Monte Carlo studio. The interval is approximate
-              and does not guarantee coverage.
-            </p>
-            <a href="#simulations">Inspect Monte Carlo validation</a>
-            <button
-              disabled={reviewed}
-              onClick={() => {
-                setReviewed(true);
-                record("Analyst acknowledged GBM reference correction");
-              }}
-            >
-              {reviewed ? "Review acknowledged" : "Acknowledge review"}
-            </button>
-          </div>
-        </section>
-        <section id="timeline" className="workspace-section">
-          <h2 className="workspace-heading">05 · Research timeline</h2>
-          <div className="research-card">
-            <p>
-              Research activity saved in this browser. Monte Carlo runs can be
-              restored from the studio’s experiment history.
-            </p>
-            {activity.length ? (
-              <ol className="activity-list">
-                {activity.map((entry) => (
-                  <li key={entry.id}>
-                    <time dateTime={entry.time}>
-                      {new Date(entry.time).toLocaleString()}
-                    </time>{" "}
-                    · {entry.action}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p>No recorded activity yet.</p>
-            )}
-            <button disabled={!activity.length} onClick={() => setActivity([])}>
-              Clear timeline
-            </button>
-          </div>
-        </section>
+          </section>
+          <section id="timeline" className="workspace-section">
+            <h2 className="workspace-heading">05 · Research timeline</h2>
+            <div className="research-card">
+              <p>
+                Research activity saved in this browser. Monte Carlo runs can be
+                restored from the studio’s experiment history.
+              </p>
+              {activity.length ? (
+                <ol className="activity-list">
+                  {activity.map((entry) => (
+                    <li key={entry.id}>
+                      <time dateTime={entry.time}>
+                        {new Date(entry.time).toLocaleString()}
+                      </time>{" "}
+                      · {entry.action}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p>No recorded activity yet.</p>
+              )}
+              <button
+                disabled={!activity.length}
+                onClick={() => setActivity([])}
+              >
+                Clear timeline
+              </button>
+            </div>
+          </section>
+        </details>
         <footer>
           Independent application project by Aditya Kanth Manne. Not affiliated
           with or endorsed by KBRA. Data and notes are stored in this browser.

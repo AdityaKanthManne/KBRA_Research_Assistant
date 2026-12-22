@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Chart from "./chart";
+import { mortgageLabel } from "@/lib/mortgage-labels";
 import {
   FEATURES,
   MORTGAGE_LINEAGE,
@@ -181,7 +182,9 @@ export function DataExplorer({
                 "default by LTV",
                 "origination period",
               ].map((k) => (
-                <option key={k}>{k}</option>
+                <option key={k} value={k}>
+                  {mortgageLabel(k)}
+                </option>
               ))}
             </select>
           </label>
@@ -215,19 +218,19 @@ export function DataExplorer({
                 <tr>
                   <th>Feature</th>
                   {[...FEATURES, "default_flag"].map((k) => (
-                    <th key={k}>{k}</th>
+                    <th key={k}>{mortgageLabel(k)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {correlations.map((row, i) => (
                   <tr key={i}>
-                    <th>{[...FEATURES, "default_flag"][i]}</th>
+                    <th>{mortgageLabel([...FEATURES, "default_flag"][i])}</th>
                     {row.map((v, j) => (
                       <td
                         key={j}
                         style={{
-                          background: v < 0 ? "#0066cc" : "#167447",
+                          background: v < 0 ? "#a57512" : "#47636a",
                           color: "white",
                           opacity: 0.45 + 0.55 * Math.abs(v),
                         }}
@@ -292,8 +295,8 @@ export function DataExplorer({
           <p key={s}>{s}</p>
         ))}
         <p>
-          Features: {FEATURES.join(", ")}. Dates, recovery amounts, default
-          flags and prepayments are excluded from predictors.
+          Predictors: {FEATURES.map(mortgageLabel).join(", ")}. Dates, recovery
+          amounts, default flags and prepayments are excluded from predictors.
         </p>
         <p>
           CSV imports require a unique loan ID, observation date and
@@ -332,7 +335,7 @@ export function CalibrationPlot({ model }: { model: ModelResult }) {
             .map((b) => `${36 + 252 * b.predicted},${176 - 156 * b.observed}`)
             .join(" ")}
           fill="none"
-          stroke="#0066cc"
+          stroke="#a57512"
           strokeWidth="2"
         />
         {bins.map((b, i) => (
@@ -341,7 +344,7 @@ export function CalibrationPlot({ model }: { model: ModelResult }) {
             cx={36 + 252 * b.predicted}
             cy={176 - 156 * b.observed}
             r="4"
-            fill="#0066cc"
+            fill="#a57512"
           />
         ))}
         <text
@@ -481,7 +484,7 @@ export function ModelExplorer({
                 "Predict ms",
                 "Nodes / parameters",
               ].map((k) => (
-                <th key={k}>{k}</th>
+                <th key={k}>{mortgageLabel(k)}</th>
               ))}
             </tr>
           </thead>
@@ -534,13 +537,13 @@ export function ModelExplorer({
           {FEATURES.map((f, i) => (
             <div key={f}>
               <span>
-                {f} · {pct(model.importance[i])}
+                {mortgageLabel(f)} · {pct(model.importance[i])}
               </span>
               <div className="quant-bar-track">
                 <span
                   style={{
                     width: pct(model.importance[i]),
-                    background: "#0066cc",
+                    background: "#a57512",
                   }}
                 />
               </div>
@@ -596,7 +599,7 @@ export function ModelExplorer({
             <tbody>
               {model.coefficients.map((v, i) => (
                 <tr key={i}>
-                  <td>{i ? FEATURES[i - 1] : "Intercept"}</td>
+                  <td>{i ? mortgageLabel(FEATURES[i - 1]) : "Intercept"}</td>
                   <td>{v.toFixed(4)}</td>
                   <td>
                     {model.standardErrors?.[i] != null

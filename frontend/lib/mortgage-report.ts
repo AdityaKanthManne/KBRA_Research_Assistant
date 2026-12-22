@@ -1,5 +1,6 @@
 import { download } from "./research";
 import { FEATURES, DATA_VERSION, MODEL_VERSION } from "./mortgage-data";
+import { mortgageLabel } from "./mortgage-labels";
 import { modelDiagnostics, type ModelResult } from "./mortgage-models";
 import {
   macroShift,
@@ -80,7 +81,7 @@ export function reportSections(
     ["Data quality assessment", fields(t.quality)],
     [
       "Feature engineering",
-      `Predictors: ${FEATURES.join(", ")}. Scaling fitted on training data only. Outcome fields are excluded.`,
+      `Predictors: ${FEATURES.map(mortgageLabel).join(", ")}. Scaling fitted on training data only. Outcome fields are excluded.`,
     ],
     [
       "Mathematical methodology",

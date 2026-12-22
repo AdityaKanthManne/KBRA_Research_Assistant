@@ -8,6 +8,14 @@ An independent portfolio research application by **Aditya Kanth Manne**. Explore
 
 ![Credit Research Workbench shareable webpage](docs/screenshots/pages-overview.png)
 
+## Empirical mortgage research
+
+The opening research brief evaluates whether unemployment and house prices improve forecasts of U.S. bank mortgage delinquency. The chronological holdout favors the autoregressive benchmark (R² 0.914 versus 0.599 for the macro model). The study uses revised aggregate data and does not estimate individual loan default probabilities.
+
+Follow **Research brief → Study design → Data & sources → Model evaluation** for the evidence, then explore the separate hypothetical stress laboratory. [Study, sources and reproduction instructions](docs/empirical-mortgage-study.md).
+
+![Analyst research brief](docs/screenshots/analyst-research-brief.png)
+
 > Independent portfolio research prototype. No affiliation with or endorsement by KBRA is implied. Demonstration companies, financials, prices, and loans are synthetic. This application does not issue credit ratings or establish real-world investment or credit performance.
 
 ## Flagship mortgage research lab

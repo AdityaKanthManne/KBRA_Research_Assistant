@@ -2989,3 +2989,74 @@ pre {
   background:var(--card); color:var(--ink); padding:24px; overflow:auto;
 }
 .mortgage-simulation-chart:fullscreen > div { height:75vh!important; }
+
+/* Analyst workspace · charcoal, gold and neutral surfaces from the KBRA mark */
+.research-app {
+  --bg:#f5f5f3; --card:#fff; --ink:#202124; --muted:#62656b;
+  --border:#deded9; --green:#775400; --green-light:#fff2c6;
+}
+.research-header { border-bottom:4px solid #e9b332; }
+.research-main { padding-top:18px; }
+.research-main > .workspace-preferences { justify-content:flex-end; margin:0 0 8px; }
+.workspace-sidebar { width:200px; gap:6px; padding:16px 12px; }
+.research-main { margin-left:200px; }
+.workflow-nav,.workflow-group { display:grid; gap:4px; }
+.workflow-nav { gap:14px; }
+.workflow-group-label {
+  color:var(--muted); text-transform:uppercase; font-size:10px;
+  font-weight:700; letter-spacing:.12em; padding:6px 10px 2px;
+}
+.workspace-sidebar .workflow-group button {
+  text-align:left; border:0; background:transparent; padding:9px 10px;
+  color:var(--ink); border-radius:7px; font-size:14px;
+}
+.workspace-sidebar .workflow-group button[aria-selected="true"] {
+  background:#fff0be; color:#654600; font-weight:700; box-shadow:inset 3px 0 #c18b13;
+}
+.mortgage-lab {
+  --green:#775400; --green-light:#fff2c6;
+  --border:#deded9; --muted:#62656b;
+  background:var(--card); border-radius:16px; padding:clamp(20px,3vw,40px);
+  gap:24px; box-shadow:0 2px 10px #20212408;
+}
+.lab-heading h1 { font-size:clamp(29px,3vw,44px); line-height:1.12; margin:8px 0; letter-spacing:-.04em; }
+.lab-heading p,.evidence-section p,.evidence-brief p,.scenario-intro p { color:var(--muted); line-height:1.6; }
+.evidence-eyebrow {
+  text-transform:uppercase; letter-spacing:.12em; font-size:11px;
+  color:#775400; font-weight:750; display:flex; align-items:center; gap:8px;
+}
+.evidence-dot { width:8px; height:8px; border-radius:50%; background:#c18b13; }
+.evidence-brief,.evidence-section { display:grid; gap:14px; min-width:0; }
+.evidence-brief { border-top:1px solid var(--border); padding-top:24px; }
+.evidence-brief h3,.evidence-section h3,.scenario-intro h3 { font-size:clamp(20px,2vw,28px); letter-spacing:-.025em; font-weight:680; }
+.evidence-kpis,.evidence-periods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.evidence-kpis > div,.evidence-periods > div {
+  display:grid; gap:5px; padding:16px; border:1px solid var(--border);
+  border-radius:12px; background:var(--card);
+}
+.evidence-kpis strong { font-size:clamp(24px,3vw,38px); font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.evidence-kpis small,.evidence-kpis span,.evidence-periods small,.evidence-periods span,.evidence-source-list small { font-size:12px; color:var(--muted); }
+.evidence-finding { border-left:4px solid #d5a326; background:var(--green-light); padding:14px 18px; border-radius:0 10px 10px 0; }
+.evidence-finding p { color:var(--ink); margin-top:4px; }
+.scenario-intro { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:20px; border:1px solid var(--border); border-radius:12px; background:var(--bg); }
+.scenario-intro h3 { font-size:19px; margin:6px 0; }
+.mortgage-lab .studio-primary { background:#e9b332!important; color:#202124; border-color:#c18b13; }
+.evidence-source-list { display:grid; gap:8px; }
+.evidence-source-list > div,.evidence-coefficients > div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); }
+.evidence-coefficients dd { font-variant-numeric:tabular-nums; font-weight:650; }
+.additional-tools { margin:28px 0; border:1px solid var(--border); border-radius:12px; padding:16px; }
+.workflow-next { display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--border); padding-top:18px; color:var(--muted); font-size:13px; }
+[data-theme="dark"] .mortgage-lab { --green:#e9b332; --green-light:#39311c; --muted:#aaaab1; --border:#34343b; }
+[data-theme="dark"] .evidence-eyebrow { color:#e9b332; }
+@media(max-width:900px) {
+  .workspace-sidebar { width:100%; }
+  .workflow-nav { display:flex; overflow-x:auto; gap:10px; width:100%; min-width:0; }
+  .workflow-group { display:flex; align-items:center; flex-shrink:0; }
+  .workflow-group-label { display:none; }
+  .research-main { margin-left:0; }
+  .scenario-intro { align-items:flex-start; flex-direction:column; }
+}
+@media(max-width:560px) {
+  .evidence-kpis,.evidence-periods { grid-template-columns:1fr; }
+  .evidence-kpis > div { padding:12px; }
+}

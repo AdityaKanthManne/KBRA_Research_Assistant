@@ -43,7 +43,7 @@ try {
     name: "Mortgage research laboratory",
   });
   const tab = async (name) =>
-    lab.getByRole("tab", { name, exact: true }).click();
+    page.locator("#workflow-" + name.replaceAll(" ", "-")).click();
   const shot = async (name) => {
     await lab.evaluate((el) => el.scrollIntoView({ block: "start" }));
     await page.screenshot({

@@ -14,7 +14,7 @@ import {
   Legend,
 } from "recharts";
 type Point = Record<string, string | number>;
-const palette = ["#a57512", "#475569", "#c06332", "#6476a6", "#688275"];
+const palette = ["#a57512", "#35434a", "#44747a", "#a85038", "#6476a6"];
 export default function Chart({
   data,
   lines,
@@ -22,6 +22,8 @@ export default function Chart({
   kind = "area",
   height = 260,
   percent = false,
+  precision = 0,
+  linear = false,
 }: {
   data: Point[];
   lines: string[];
@@ -29,6 +31,8 @@ export default function Chart({
   kind?: "area" | "line" | "bar";
   height?: number;
   percent?: boolean;
+  precision?: number;
+  linear?: boolean;
 }) {
   const axes = [
     <CartesianGrid
@@ -58,7 +62,7 @@ export default function Chart({
             ? `${(v / 1e6).toFixed(0)}m`
             : Math.abs(v) >= 1000
               ? `${(v / 1000).toFixed(0)}k`
-              : Number(v).toFixed(0)
+              : Number(v).toFixed(precision)
       }
       width={48}
       axisLine={false}
@@ -109,7 +113,7 @@ export default function Chart({
               <Line
                 isAnimationActive={false}
                 key={l}
-                type="monotone"
+                type={linear ? "linear" : "monotone"}
                 dataKey={l}
                 stroke={palette[i % palette.length]}
                 strokeWidth={2}

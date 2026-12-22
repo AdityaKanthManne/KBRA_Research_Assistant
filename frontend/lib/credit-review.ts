@@ -1,4 +1,5 @@
 import { FEATURES, type MortgageLoan } from "./mortgage-data";
+import { mortgageLabel } from "./mortgage-labels";
 import {
   modelDiagnostics,
   chooseThreshold,
@@ -56,7 +57,7 @@ export function reviewResearch(
         overlap || FEATURES.some((f) => /default|recovery|prepayment/.test(f))
           ? "Fail"
           : "Pass",
-      evidence: `Portfolio/test ID overlap ${overlap}; features ${FEATURES.join(", ")}.`,
+      evidence: `Portfolio/test ID overlap ${overlap}; predictors ${FEATURES.map(mortgageLabel).join(", ")}.`,
       investigation:
         "Confirm feature definitions and cohort construction in the source. This check cannot detect every leakage path.",
     },

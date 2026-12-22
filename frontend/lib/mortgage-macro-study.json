@@ -1,0 +1,336 @@
+{
+  "study": "US mortgage delinquency and macroeconomic signals",
+  "generatedAt": "2026-12-22T01:54:42.457685+00:00",
+  "periods": {
+    "train": {
+      "start": "1991Q3",
+      "end": "2012Q2",
+      "n": 84
+    },
+    "validation": {
+      "start": "2012Q3",
+      "end": "2019Q2",
+      "n": 28
+    },
+    "test": {
+      "start": "2019Q3",
+      "end": "2026Q3",
+      "n": 28
+    }
+  },
+  "metrics": {
+    "autoregressive": {
+      "alpha": 1.0,
+      "r2": 0.9138842891050456,
+      "mae": 0.07520289151006924,
+      "rmse": 0.10652280011628104,
+      "coefficients": {
+        "delinquency_lag": 0.9801525569255789,
+        "delinquency_change_lag": 0.8058862569335358
+      },
+      "intercept": 0.08020468516726709
+    },
+    "macro": {
+      "alpha": 0.1,
+      "r2": 0.5991884325898076,
+      "mae": 0.17304623021721702,
+      "rmse": 0.22981136476014463,
+      "coefficients": {
+        "delinquency_lag": 0.9636166043955158,
+        "delinquency_change_lag": 0.5676523083898539,
+        "unemployment_change_yoy_lag": 0.04216013898915833,
+        "house_price_growth_yoy_lag": -0.02655012554852958
+      },
+      "intercept": 0.24283398066984052
+    },
+    "persistence": {
+      "r2": 0.9111790010880466,
+      "mae": 0.07535714285714286,
+      "rmse": 0.10818304593868407
+    }
+  },
+  "predictions": [
+    {
+      "quarter": "2019Q3",
+      "observed": 2.44,
+      "autoregressive": 2.556071570049755,
+      "macro": 2.566881342538805,
+      "persistence": 2.6
+    },
+    {
+      "quarter": "2019Q4",
+      "observed": 2.34,
+      "autoregressive": 2.3428351229563145,
+      "macro": 2.3773018112577384,
+      "persistence": 2.44
+    },
+    {
+      "quarter": "2020Q1",
+      "observed": 2.35,
+      "autoregressive": 2.2931730426797685,
+      "macro": 2.2973759121966086,
+      "persistence": 2.34
+    },
+    {
+      "quarter": "2020Q2",
+      "observed": 2.54,
+      "autoregressive": 2.391622056511714,
+      "macro": 2.37645504955995,
+      "persistence": 2.35
+    },
+    {
+      "quarter": "2020Q3",
+      "observed": 2.84,
+      "autoregressive": 2.7229105685756094,
+      "macro": 3.076327843490197,
+      "persistence": 2.54
+    },
+    {
+      "quarter": "2020Q4",
+      "observed": 2.75,
+      "autoregressive": 3.1056038239159722,
+      "macro": 3.238690647770692,
+      "persistence": 2.84
+    },
+    {
+      "quarter": "2021Q1",
+      "observed": 2.67,
+      "autoregressive": 2.7030944535885917,
+      "macro": 2.808407257598403,
+      "persistence": 2.75
+    },
+    {
+      "quarter": "2021Q2",
+      "observed": 2.47,
+      "autoregressive": 2.6327411116038806,
+      "macro": 2.6698960245519228,
+      "persistence": 2.67
+    },
+    {
+      "quarter": "2021Q3",
+      "observed": 2.3,
+      "autoregressive": 2.340004249386741,
+      "macro": 1.8815965830791335,
+      "persistence": 2.47
+    },
+    {
+      "quarter": "2021Q4",
+      "observed": 2.29,
+      "autoregressive": 2.197554902417398,
+      "macro": 1.7640167757462581,
+      "persistence": 2.3
+    },
+    {
+      "quarter": "2022Q1",
+      "observed": 2.09,
+      "autoregressive": 2.3166951779575085,
+      "macro": 1.8560529274907696,
+      "persistence": 2.29
+    },
+    {
+      "quarter": "2022Q2",
+      "observed": 1.95,
+      "autoregressive": 1.9675462777550203,
+      "macro": 1.528439807460003,
+      "persistence": 2.09
+    },
+    {
+      "quarter": "2022Q3",
+      "observed": 1.85,
+      "autoregressive": 1.8786780952014523,
+      "macro": 1.4040622019412132,
+      "persistence": 1.95
+    },
+    {
+      "quarter": "2022Q4",
+      "observed": 1.79,
+      "autoregressive": 1.8128982897862351,
+      "macro": 1.485706157986951,
+      "persistence": 1.85
+    },
+    {
+      "quarter": "2023Q1",
+      "observed": 1.74,
+      "autoregressive": 1.7863245866480417,
+      "macro": 1.6233093635289988,
+      "persistence": 1.79
+    },
+    {
+      "quarter": "2023Q2",
+      "observed": 1.72,
+      "autoregressive": 1.7453758213710988,
+      "macro": 1.6788532537393466,
+      "persistence": 1.74
+    },
+    {
+      "quarter": "2023Q3",
+      "observed": 1.73,
+      "autoregressive": 1.7499493579405927,
+      "macro": 1.7801560646940526,
+      "persistence": 1.72
+    },
+    {
+      "quarter": "2023Q4",
+      "observed": 1.7,
+      "autoregressive": 1.7839274712178548,
+      "macro": 1.812367550440356,
+      "persistence": 1.73
+    },
+    {
+      "quarter": "2024Q1",
+      "observed": 1.7,
+      "autoregressive": 1.7222874442327458,
+      "macro": 1.7356099518314738,
+      "persistence": 1.7
+    },
+    {
+      "quarter": "2024Q2",
+      "observed": 1.72,
+      "autoregressive": 1.7464640319407523,
+      "macro": 1.7322505768753738,
+      "persistence": 1.7
+    },
+    {
+      "quarter": "2024Q3",
+      "observed": 1.74,
+      "autoregressive": 1.782184808217934,
+      "macro": 1.7845353479685855,
+      "persistence": 1.72
+    },
+    {
+      "quarter": "2024Q4",
+      "observed": 1.78,
+      "autoregressive": 1.801787859356446,
+      "macro": 1.8249002790635935,
+      "persistence": 1.74
+    },
+    {
+      "quarter": "2025Q1",
+      "observed": 1.77,
+      "autoregressive": 1.8571116867721398,
+      "macro": 1.8519409161761788,
+      "persistence": 1.78
+    },
+    {
+      "quarter": "2025Q2",
+      "observed": 1.78,
+      "autoregressive": 1.8070158483562069,
+      "macro": 1.8321423423092118,
+      "persistence": 1.77
+    },
+    {
+      "quarter": "2025Q3",
+      "observed": 1.79,
+      "autoregressive": 1.8329350990641338,
+      "macro": 1.873895721977703,
+      "persistence": 1.78
+    },
+    {
+      "quarter": "2025Q4",
+      "observed": 1.8,
+      "autoregressive": 1.8427366246333894,
+      "macro": 1.8907646919224526,
+      "persistence": 1.79
+    },
+    {
+      "quarter": "2026Q2",
+      "observed": 1.85,
+      "autoregressive": 1.9873623927420385,
+      "macro": 2.0164485150155493,
+      "persistence": 1.88
+    },
+    {
+      "quarter": "2026Q3",
+      "observed": 1.81,
+      "autoregressive": 1.8693103277715828,
+      "macro": 1.9286455933290205,
+      "persistence": 1.85
+    }
+  ],
+  "deltaR2": -0.314695856515238,
+  "mseImprovement": -0.041466156428307074,
+  "mseImprovementCI95": [
+    -0.08600194646915048,
+    -0.0068421716815735955
+  ],
+  "bootstrap": {
+    "replicates": 2000,
+    "blockQuarters": 4,
+    "seed": 42
+  },
+  "sources": {
+    "DRSFRMACBS": {
+      "url": "https://fred.stlouisfed.org/series/DRSFRMACBS",
+      "sha256": "603bb0d27e9022b002318d85d3385747c49d0679b58594ad735e95363b97d286"
+    },
+    "UNRATE": {
+      "url": "https://fred.stlouisfed.org/series/UNRATE",
+      "sha256": "2e01edb288c3e74a52da35706133d763ec6b488b56d5edb51a0ef57fa01e7754"
+    },
+    "USSTHPI": {
+      "url": "https://fred.stlouisfed.org/series/USSTHPI",
+      "sha256": "b5c35ff59f6f95ed1fcdbbf877099633f1a1e9d4c65dbb298cab0fdc6774f0ef"
+    }
+  },
+  "features": [
+    "delinquency_lag",
+    "delinquency_change_lag",
+    "unemployment_change_yoy_lag",
+    "house_price_growth_yoy_lag"
+  ],
+  "ablations": {
+    "unemployment_only": {
+      "alpha": 1.0,
+      "r2": 0.744471593102169,
+      "mae": 0.12753271951913447,
+      "rmse": 0.18349362149543663
+    },
+    "housing_only": {
+      "alpha": 0.1,
+      "r2": 0.7895736108233598,
+      "mae": 0.12395961210174189,
+      "rmse": 0.1665142785063918
+    }
+  },
+  "holdoutSubperiods": {
+    "2019Q3\u20132022Q4": {
+      "n": 14,
+      "autoregressive": {
+        "r2": 0.8009467761947192,
+        "mae": 0.10149340014407014,
+        "rmse": 0.13878597801631687
+      },
+      "macro": {
+        "r2": -0.016009762012412443,
+        "mae": 0.27098567941049073,
+        "rmse": 0.313552250855986
+      },
+      "persistence": {
+        "r2": 0.764896315004139,
+        "mae": 0.12928571428571428,
+        "rmse": 0.15083103128998354
+      }
+    },
+    "2023Q1 onward": {
+      "n": 14,
+      "autoregressive": {
+        "r2": -0.8417809314947278,
+        "mae": 0.04891238287606836,
+        "rmse": 0.05858895967057907
+      },
+      "macro": {
+        "r2": -2.922957828856045,
+        "mae": 0.07510678102394328,
+        "rmse": 0.085507384061175
+      },
+      "persistence": {
+        "r2": 0.6474130851355056,
+        "mae": 0.021428571428571432,
+        "rmse": 0.025634797778466233
+      }
+    }
+  },
+  "excludedTargetQuarters": [
+    "2026Q1"
+  ]
+}
