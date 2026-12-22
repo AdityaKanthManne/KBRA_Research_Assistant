@@ -2940,3 +2940,48 @@ pre {
   .research-main { margin-left: 0; }
   #overview, #historical-credit, #simulations, #waterfall-studio { scroll-margin-top: 12px; }
 }
+
+/* Mortgage research workspace */
+.header-mode { display:flex; align-items:center; gap:8px; font-size:13px; }
+.header-mode select { background:#303136; color:white; border:1px solid #62656b; border-radius:8px; padding:7px; }
+.workspace-sidebar > button { text-align:left; border:0; background:transparent; border-radius:8px; padding:9px 10px; }
+.workspace-sidebar > button[aria-current="page"] { background:#e5f0ff; color:#0055aa; font-weight:650; }
+.workspace-sidebar.sidebar-collapsed { width:60px; padding:12px 5px; }
+.research-main.sidebar-collapsed-main { margin-left:60px; }
+.mortgage-lab {
+  --green:#0066cc; --green-light:#e5f0ff;
+  --border:#d8d8de; --muted:#66666b;
+  border:1px solid var(--border); border-radius:18px; padding:24px;
+  scroll-margin-top:100px; display:grid; gap:16px;
+}
+.mortgage-lab .studio-primary { background:#0066cc!important; color:white; border-color:#0066cc; }
+.mortgage-lab .studio-warning { color:var(--ink); border-left:3px solid #945600; padding:8px 12px; }
+.lab-tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--border); padding-bottom:12px; }
+.lab-tabs button[aria-selected="true"] { background:#0066cc; color:white; border-color:#0066cc; }
+.lab-stack { display:grid; gap:16px; min-width:0; }
+.mortgage-lab table input[type="number"] { width:120px; max-width:100%; }
+.mortgage-lab .studio-panel { min-width:0; }
+[data-theme="dark"] .mortgage-lab { --border:#34343b; --muted:#aaaab1; --green:#72b5ff; --green-light:#19334d; }
+@media (min-width:901px) {
+  .research-main.sidebar-collapsed-main { margin-left:60px; }
+}
+@media (max-width:900px) {
+  .workspace-sidebar.sidebar-collapsed { width:100%; }
+  .research-main.sidebar-collapsed-main { margin-left:0; }
+  .mortgage-lab { padding:16px; scroll-margin-top:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mortgage-lab *, .workspace-sidebar * { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+}
+.mortgage-lab .studio-metrics {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:12px;
+}
+.mortgage-lab .studio-metrics > div {
+  display:block; padding:14px; border:1px solid var(--border);
+  border-radius:14px; background:var(--card);
+}
+.mortgage-lab .studio-metrics dt { color:var(--muted); font-size:12px; }
+.mortgage-lab .studio-metrics dd { text-align:left; margin-top:6px; font-size:clamp(16px,1.5vw,23px); font-variant-numeric:tabular-nums; }
+.mortgage-lab .studio-metrics dd button { font-size:inherit; padding:0; border:0; background:transparent; color:var(--ink); }
+.mortgage-lab .lab-stack > h2 { font-size:22px; }
+.mortgage-lab .table-scroll { overflow-x:auto; }

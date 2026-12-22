@@ -2,6 +2,7 @@ import type { MortgageConfig, MortgageLoan } from "./mortgage-data";
 import type { ModelOptions, ModelResult, ModelName } from "./mortgage-models";
 import type { MacroScenario, LossSummary } from "./credit-transmission";
 import type { DealConfig } from "./structured-deal";
+import { reviewSimulation } from "./credit-transmission";
 export type Quality = ReturnType<
   typeof import("./mortgage-data").inspectMortgage
 >;
@@ -15,6 +16,8 @@ export type TrainedSession = {
   split: { train: number; validation: number; test: number };
   trainedAt: string;
   runtimeMs: number;
+  source?: { name: string; sha256: string; imported: boolean };
+  excluded?: number;
 };
 export type RunResult = {
   base: LossSummary;
@@ -58,6 +61,10 @@ export type ExperimentRecord = {
   notes: string;
   limitations: string;
   conclusion: string;
+  source?: { name: string; sha256: string; imported: boolean };
+  deal?: DealConfig;
+  decision?: { threshold: number; fnCost: number; fpCost: number; capacity: number };
+  responses?: Record<string, string>;
 };
 export const EXPERIMENTS = [
   ["EXP-001", "Original credit model baseline"],
@@ -79,6 +86,7 @@ export function serializeRun(
   name: string,
   notes: string,
   conclusion: string,
+  settings?: Pick<ExperimentRecord, "deal" | "decision" | "responses">,
 ): ExperimentRecord {
   return {
     id: crypto.randomUUID(),
@@ -103,9 +111,11 @@ export function serializeRun(
       baseP99: r.base.p99,
       stressP99: r.stress.p99,
     },
-    validation: [],
+    validation: reviewSimulation(r.stress, r.paths, t.quality),
+    source: t.source,
     notes,
     conclusion,
+    ...settings,
     limitations:
       "Synthetic mortgages; assumed macro transmission; Gaussian dependence and simplified cash flows.",
   };

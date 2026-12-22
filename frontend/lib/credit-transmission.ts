@@ -172,6 +172,7 @@ export type LossSummary = {
     recovery: number;
   }[];
   elapsedMs: number;
+  convergence: { count: number; mean: number }[];
 };
 export type SimulationInput = {
   loans: MortgageLoan[];
@@ -276,6 +277,13 @@ export function simulateCredit(
     records: typeof bs,
   ): LossSummary => {
     const mean = losses.reduce((s, v) => s + v, 0) / paths;
+    let running = 0;
+    const convergence: { count: number; mean: number }[] = [];
+    const marks = new Set([10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, paths]);
+    for (let i=0;i<paths;i++) {
+      running += losses[i];
+      if (marks.has(i+1)) convergence.push({count:i+1,mean:running/(i+1)});
+    }
     const std = Math.sqrt(
       losses.reduce((s, v) => s + (v - mean) ** 2, 0) / paths,
     );
@@ -310,6 +318,7 @@ export function simulateCredit(
       tranche: capital,
       samples: [...records.samples, ...(records.worst ? [records.worst] : [])],
       elapsedMs: performance.now() - started,
+      convergence,
     };
   };
   onProgress?.(paths);

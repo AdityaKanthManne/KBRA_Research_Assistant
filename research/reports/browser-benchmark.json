@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-22T00:25:49.778Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v20.20.2",
+  "browser": "160.0.8195.19",
+  "viewport": "1440x1000",
+  "conditions": "Static local preview, Chromium headless, single browser tab. End-to-end times include UI and simulation debounce.",
+  "initialLoadMs": 647,
+  "fitAndInitialSimulationMs": 1375,
+  "simulations": {
+    "10000": {
+      "elapsedMs": 38,
+      "animationFrames": 2,
+      "mainHeapMiB": 27.82
+    },
+    "50000": {
+      "elapsedMs": 2803,
+      "animationFrames": 168,
+      "mainHeapMiB": 16.5
+    },
+    "100000": {
+      "elapsedMs": 4319,
+      "animationFrames": 518,
+      "mainHeapMiB": 23.54
+    }
+  },
+  "scenarioInteractionObservationMs": 1017,
+  "pdfDownloadMs": 3063,
+  "mainHeapMiB": 25.77
+}

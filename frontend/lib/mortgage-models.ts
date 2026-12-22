@@ -25,6 +25,7 @@ export type ModelResult = {
   complexity: number;
   importance: number[];
   coefficients?: number[];
+  standardErrors?: number[];
   means?: number[];
   scales?: number[];
   iterations?: number;
@@ -85,7 +86,8 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
   };
   let beta = Array(6).fill(0) as number[],
     iterations = 0,
-    converged = false;
+    converged = false,
+    information:number[][]=[];
   for (iterations = 1; iterations <= 100; iterations++) {
     const g = beta.map((v, j) => (j ? penalty * v : 0));
     const h = beta.map((_, j) =>
@@ -108,6 +110,7 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
     }
     const step = solve(h, g),
       factor = Math.max(1, ...step.map((v) => Math.abs(v) / 1.5));
+    information=h;
     beta = beta.map((v, j) => v - step[j] / factor);
     if (Math.max(...step.map(Math.abs)) < 1e-7) {
       converged = true;
@@ -126,6 +129,7 @@ function fitLogistic(train: MortgageLoan[], penalty: number, probit = false) {
   return {
     predict,
     coefficients: beta,
+    standardErrors:beta.map((_,j)=>Math.sqrt(Math.max(0,solve(information,beta.map((_,k)=>+(j===k)))[j]))),
     means,
     scales,
     iterations,
@@ -253,6 +257,7 @@ export function fitMortgageModels(
       importance = fit.importance;
       extra = {
         coefficients: fit.coefficients,
+        standardErrors:fit.standardErrors,
         means: fit.means,
         scales: fit.scales,
         iterations: fit.iterations,

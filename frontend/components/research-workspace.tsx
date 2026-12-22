@@ -33,6 +33,10 @@ import RegressionStudio from "./regression-studio";
 import ModelArena from "./model-arena";
 import HistoricalCreditStudio from "./historical-credit-studio";
 import CreditCaseStudy from "./credit-case-study";
+import MortgageResearchLab, {
+  LAB_TABS,
+  type LabTab,
+} from "./mortgage-research-lab";
 import { downloadWorkspacePage } from "@/lib/page-export";
 import { downloadResearchReport } from "@/lib/research-report";
 
@@ -78,9 +82,17 @@ const initial: Note[] = [
 ];
 type ActivityEntry = { id: string; time: string; action: string };
 export default function ResearchWorkspace() {
-  const [mode, setMode] = useState<"Beginner" | "Analyst" | "Researcher">(
+  const [mode, setMode] = useState<"Presentation" | "Analyst" | "Researcher">(
     "Analyst",
   );
+  const [labTab, setLabTab] = useState<LabTab>("Overview");
+  const [collapsed, setCollapsed] = useState(false);
+  const navigateLab = (tab: LabTab) => {
+    setLabTab(tab);
+    document
+      .getElementById("mortgage-lab")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [reviewed, setReviewed] = useState(false);
@@ -97,7 +109,7 @@ export default function ResearchWorkspace() {
       const p = JSON.parse(
         localStorage.getItem("kbra-workspace-preferences") || "{}",
       );
-      if (["Beginner", "Analyst", "Researcher"].includes(p.mode))
+      if (["Presentation", "Analyst", "Researcher"].includes(p.mode))
         setMode(p.mode);
       if (p.theme === "dark") setTheme("dark");
       if (p.reviewed === true) setReviewed(true);
@@ -371,6 +383,17 @@ export default function ResearchWorkspace() {
           </span>
         </a>
 
+        <label className="header-mode">
+          Workspace mode{" "}
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as typeof mode)}
+          >
+            <option>Presentation</option>
+            <option>Analyst</option>
+            <option>Researcher</option>
+          </select>
+        </label>
         <button
           className="page-download"
           onClick={() => void exportPage()}
@@ -381,54 +404,56 @@ export default function ResearchWorkspace() {
           {exporting ? "Preparing…" : "Download entire page"}
         </button>
       </header>
-      <nav className="workspace-sidebar" aria-label="Research navigation">
-        <strong>Research workspace</strong>
-        {[
-          ["overview", "Overview"],
-          ["data", "Data explorer"],
-          ["historical-credit", "Credit risk"],
-          ["scenarios", "Economic scenarios"],
-          ["simulations", "Simulations"],
-          ["waterfall-studio", "Cash waterfall"],
-          ["validation", "Model validation"],
-          ["notes", "Research report"],
-          ["timeline", "Research history"],
-          ["models", "Market & alpha"],
-        ].map(([id, label]) => (
-          <a key={id} href={"#" + id}>
-            {label}
-          </a>
+      <nav
+        className={
+          "workspace-sidebar " + (collapsed ? "sidebar-collapsed" : "")
+        }
+        aria-label="Research navigation"
+      >
+        <button
+          aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+          onClick={() => setCollapsed((c) => !c)}
+        >
+          {collapsed ? "☰" : "☰ Research workspace"}
+        </button>
+        {LAB_TABS.map((tab, i) => (
+          <button
+            key={tab}
+            title={tab}
+            aria-current={labTab === tab ? "page" : undefined}
+            onClick={() => navigateLab(tab)}
+          >
+            {collapsed ? String(i + 1).padStart(2, "0") : tab}
+          </button>
         ))}
+        <a href="#models" title="Additional tools">
+          {collapsed ? "11" : "Additional tools"}
+        </a>
+        <a href="#about-project" title="About">
+          {collapsed ? "12" : "About"}
+        </a>
       </nav>
-      <main className="research-main">
+      <main
+        className={
+          "research-main " + (collapsed ? "sidebar-collapsed-main" : "")
+        }
+      >
         <div className="research-kicker">INVESTMENT RESEARCH WORKSPACE</div>
-        <h1>Credit research workspace</h1>
+        <h1>Mortgage credit research</h1>
         <p className="research-sub">
-          Load an investment, compare models and explore credit scenarios in one
-          workspace.
+          Explore how economic stress propagates through mortgage defaults,
+          portfolio losses and structured finance.
         </p>
         <div className="studio-actions workspace-preferences">
-          <label>
-            Workspace mode{" "}
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as typeof mode)}
-            >
-              <option>Beginner</option>
-              <option>Analyst</option>
-              <option>Researcher</option>
-            </select>
-          </label>
           <button
             onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
           >
             {theme === "light" ? "Dark mode" : "Light mode"}
           </button>
         </div>
-        {mode === "Beginner" && (
+        {mode === "Presentation" && (
           <p className="studio-explanation">
-            Start by loading an investment, then adjust assumptions and run a
-            model. Open each methodology section to learn what the results mean.
+            The guided walkthrough uses your active research session.
           </p>
         )}
         {mode === "Researcher" && (
@@ -438,7 +463,18 @@ export default function ResearchWorkspace() {
             every mode.
           </p>
         )}
-        <aside className="project-credit" aria-label="About this project">
+        <MortgageResearchLab
+          tab={labTab}
+          setTab={setLabTab}
+          presentation={mode === "Presentation"}
+          onExitPresentation={() => setMode("Analyst")}
+          onRun={record}
+        />
+        <aside
+          id="about-project"
+          className="project-credit"
+          aria-label="About this project"
+        >
           <div className="project-credit-line" aria-hidden="true" />
           <div>
             <div className="project-credit-heading">About this project</div>
@@ -465,26 +501,29 @@ export default function ResearchWorkspace() {
             <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <CreditCaseStudy
-          applyToWaterfall={(pd, lgd, targetLoss) =>
-            setWaterfallStress((s) => ({
-              pd,
-              lgd,
-              targetLoss,
-              balance: 500000000,
-              run: (s?.run || 0) + 1,
-            }))
-          }
-          addNote={(title, body) =>
-            setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
-          }
-          onRun={record}
-          launchHistorical={() =>
-            document
-              .getElementById("historical-credit")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
-        />
+        <details className="studio-explanation">
+          <summary>Previous mortgage case study</summary>
+          <CreditCaseStudy
+            applyToWaterfall={(pd, lgd, targetLoss) =>
+              setWaterfallStress((s) => ({
+                pd,
+                lgd,
+                targetLoss,
+                balance: 500000000,
+                run: (s?.run || 0) + 1,
+              }))
+            }
+            addNote={(title, body) =>
+              setNotes((a) => [...a, { id: crypto.randomUUID(), title, body }])
+            }
+            onRun={record}
+            launchHistorical={() =>
+              document
+                .getElementById("historical-credit")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          />
+        </details>
         <section id="data" className="workspace-section">
           <h2 className="workspace-heading">01 · Load data</h2>
           {STATIC_DEMO && !process.env.NEXT_PUBLIC_RESEARCH_API_URL && (

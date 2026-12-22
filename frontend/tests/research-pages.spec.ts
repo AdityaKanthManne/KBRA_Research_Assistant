@@ -63,6 +63,7 @@ test("historical credit diagnosis and mortgage stress case", async ({
   const study = page.getByRole("region", {
     name: "Mortgage credit stress case study",
   });
+  await page.getByText("Previous mortgage case study").click();
   await study
     .getByRole("button", { name: "Launch Credit Stress Test" })
     .click();
