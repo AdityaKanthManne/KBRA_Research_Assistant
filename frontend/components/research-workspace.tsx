@@ -163,6 +163,20 @@ export default function ResearchWorkspace() {
     const anchor = anchors[path.replace(/\/$/, "")];
     if (anchor) window.location.replace(BASE_PATH + "/#" + anchor);
   }, [path]);
+  useEffect(() => {
+    const revealLinkedTool = () => {
+      const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+      if (!target) return;
+      let parent: HTMLElement | null = target;
+      while (parent) {
+        if (parent instanceof HTMLDetailsElement) parent.open = true;
+        parent = parent.parentElement;
+      }
+    };
+    revealLinkedTool();
+    window.addEventListener("hashchange", revealLinkedTool);
+    return () => window.removeEventListener("hashchange", revealLinkedTool);
+  }, []);
   const [query, setQuery] = useState(""),
     [results, setResults] = useState<Security[]>([]),
     [kind, setKind] = useState("all"),
